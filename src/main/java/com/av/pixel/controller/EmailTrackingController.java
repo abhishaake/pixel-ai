@@ -22,7 +22,7 @@ public class EmailTrackingController {
 
     private final EmailTrackingService emailTrackingService;
 
-    @OpenToAll(reason = "links in emails")
+    @OpenToAll(reason = "links in emails", needsDatabase = false)
     @GetMapping("/click")
     public ResponseEntity<Void> click(
             @RequestParam String uid,
@@ -36,7 +36,7 @@ public class EmailTrackingController {
         return ResponseEntity.status(HttpStatus.FOUND).location(location).build();
     }
 
-    @OpenToAll(reason = "picture in emails")
+    @OpenToAll(reason = "picture in emails", needsDatabase = false)
     @GetMapping("/open")
     public ResponseEntity<byte[]> open(
             @RequestParam String uid,

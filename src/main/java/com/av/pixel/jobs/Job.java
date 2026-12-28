@@ -48,6 +48,8 @@ public class Job {
     private int tries;
     /** How often the finished file of this step could not be opened */
     private int badLooks;
+    /** How often this server had no place to lay the music under the finished video. Not in tries, where the storage counts */
+    private int musicWaits;
 
     /** Empty for an own idea */
     private String effect;

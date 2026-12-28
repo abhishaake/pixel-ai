@@ -1,11 +1,18 @@
 package com.av.pixel.exception;
 
+import com.av.pixel.auth.DatabaseWatch;
+import com.av.pixel.config.SlowBodies;
 import com.av.pixel.response.base.Response;
+import com.mongodb.MongoNodeIsRecoveringException;
+import com.mongodb.MongoNotPrimaryException;
+import com.mongodb.MongoSocketException;
+import com.mongodb.MongoTimeoutException;
 import io.micrometer.common.util.StringUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.catalina.connector.ClientAbortException;
 import org.springframework.beans.ConversionNotSupportedException;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -26,6 +33,7 @@ import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
@@ -138,8 +146,21 @@ public class ExceptionResolver {
     @Nullable
     public ResponseEntity<Response<Object>> handleError (Exception e, WebRequest request) throws Exception{
         String token = getToken(request);
-        log.error("token : {} , general exception error : {}", token, e.getMessage(), e);
+        if (SlowBodies.isRefusal(e)) {
+            // SlowBodies also writes the answer
+            log.debug("token : {} , the body was refused", token);
+        } else {
+            log.error("token : {} , general exception error : {}", token, e.getMessage(), e);
+        }
         return response(HttpStatus.INTERNAL_SERVER_ERROR, HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase());
+    }
+
+    /** The database went away while the request was under way. Later ones are refused by AccessRuleInterceptor before they begin. */
+    @ExceptionHandler({DataAccessResourceFailureException.class, MongoTimeoutException.class, MongoSocketException.class, MongoNotPrimaryException.class,
+            MongoNodeIsRecoveringException.class})
+    public ResponseEntity<Response<Object>> handleDatabaseAway (Exception e, WebRequest request) {
+        log.error("token : {} , the database is away : {}", getToken(request), e.getClass().getSimpleName());
+        return DatabaseWatch.refusal(((ServletWebRequest) request).getRequest());
     }
 
     /** The browser has gone, for example because somebody stopped a video. There is nobody left who could read an answer. */
@@ -163,6 +184,8 @@ public class ExceptionResolver {
         if (t instanceof NoResourceFoundException) {
             // Every browser asks for a favicon.ico, and strangers ask for everything.
             log.info("token : {} , there is no such address", token);
+        } else if (SlowBodies.isRefusal(t)) {
+            log.debug("token : {} , the body was refused", token);
         } else {
             log.error("token : {} , Error : class -> {} , msg -> {} ", token, t.getClass().getName(), repeatsInput(t) ? "hidden" : t.getMessage());
         }

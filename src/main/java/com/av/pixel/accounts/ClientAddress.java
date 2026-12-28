@@ -29,22 +29,32 @@ public final class ClientAddress {
     }
 
     public static String of (HttpServletRequest request) {
+        return key(client(request));
+    }
+
+    private static InetAddress client (HttpServletRequest request) {
         InetAddress peer = parse(request.getRemoteAddr());
         if (peer == null || !isOurs(peer)) {
-            return key(peer);
+            return peer;
         }
         // A proxy may add a line of its own instead of adding to the line it got. The last line is always newest.
         List<String> lines = Collections.list(request.getHeaders("X-Forwarded-For"));
         if (lines.isEmpty()) {
-            return key(peer);
+            return peer;
         }
         String last = lines.getLast();
         InetAddress client = parse(last.substring(last.lastIndexOf(',') + 1).trim());
-        return key(client == null ? peer : client);
+        return client == null ? peer : client;
+    }
+
+    /** Whether {@link #of} gives an address of our own network. Then nobody told us who really asks. */
+    public static boolean isOurs (HttpServletRequest request) {
+        InetAddress client = client(request);
+        return client == null || isOurs(client);
     }
 
     /** What {@link #of} gives, and for IPv6 also the two larger networks around it, because one person can own those too. */
-    static List<String> networks (String address) {
+    public static List<String> networks (String address) {
         if (!address.endsWith(HALF)) {
             return List.of(address);
         }

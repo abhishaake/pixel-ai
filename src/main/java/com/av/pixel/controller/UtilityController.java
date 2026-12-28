@@ -74,7 +74,7 @@ public class UtilityController {
 
     PurchaseProcessingService purchaseProcessingService;
 
-    @OpenToAll(reason = "uptime check, returns no data")
+    @OpenToAll(reason = "uptime check, returns no data", needsDatabase = false)
     @GetMapping("/health")
     public Response<String> health() {
         return new Response<>(HttpStatus.OK, "healthy");

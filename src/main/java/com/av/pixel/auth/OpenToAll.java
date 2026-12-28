@@ -10,4 +10,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface OpenToAll {
     String reason();
+
+    /** False when it also works while the database is away. Then it is not refused at such a time. */
+    boolean needsDatabase() default true;
 }

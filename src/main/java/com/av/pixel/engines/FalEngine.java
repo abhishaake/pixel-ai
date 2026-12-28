@@ -34,6 +34,9 @@ public class FalEngine implements Engine {
 
     private static final int LARGEST_ANSWER = 2 * 1024 * 1024;
     private static final String REFUSED = "content_policy_violation";
+    /** The code for an answer that says nothing we know */
+    private static final String NONSENSE = "answer";
+    private static final Set<String> RUNNING = Set.of("IN_QUEUE", "IN_PROGRESS");
 
     /** Words of fal that may appear in our log. Anything else becomes the HTTP status. */
     private static final Set<String> CODES = Set.of(REFUSED, "no_media_generated", "value_error", "input_value_error", "missing",
@@ -125,7 +128,7 @@ public class FalEngine implements Engine {
                     && addresses.inQueue(sent.resultUrl()) != null && addresses.inQueue(sent.cancelUrl()) != null) {
                 return sent;
             }
-            throw new NotSent(Why.UNKNOWN, "answer");
+            throw new NotSent(Why.UNKNOWN, NONSENSE);
         }
         String code = code(answer, body, null);
         if (status == 401 || status == 403) {
@@ -159,8 +162,12 @@ public class FalEngine implements Engine {
                 return new Look(State.GONE, null, "http-404", true);
             }
             JsonNode state = json(answer);
-            if (answer.status() != 200 || !"COMPLETED".equals(text(state, "status"))) {
-                return waiting(answer, code(answer, state, null));
+            String word = text(state, "status");
+            if (answer.status() / 100 == 2 && word != null && RUNNING.contains(word)) {
+                return new Look(State.WAITING, null, null, true);
+            }
+            if (answer.status() != 200 || !"COMPLETED".equals(word)) {
+                return waiting(answer, answer.status() == 200 ? NONSENSE : code(answer, state, null));
             }
             // It says COMPLETED for failures too, but only then it has an error
             boolean failed = state.hasNonNull("error") || state.hasNonNull("error_type");

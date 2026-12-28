@@ -40,4 +40,6 @@ EXPOSE 8080
 # Run the application. The container needs at least 3 GB: Java takes up to 60%, the rest is for ffmpeg and for
 # Java itself. ffmpeg takes about 350 MB for one 4K film (measured), several can run at once, and larger films are refused.
 # Without memory the server ends, so that it is started again instead of staying up half dead.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:+ExitOnOutOfMemoryError", "-jar", "application.jar"]
+# Bodies that arrive slowly hold no real thread any more (SlowBodies). The number of real threads, usually 256, is only a second
+# wall, for example against many people who read their answers slowly.
+ENTRYPOINT ["java", "-Djdk.virtualThreadScheduler.maxPoolSize=1000", "-XX:MaxRAMPercentage=60", "-XX:+ExitOnOutOfMemoryError", "-jar", "application.jar"]

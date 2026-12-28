@@ -758,7 +758,7 @@ class JobServiceMongoTest {
         worker.start();
         try {
             assertTrue(worked.await(20, TimeUnit.SECONDS), "the thread died");
-            assertEquals(1, Thread.getAllStackTraces().keySet().stream().filter(thread -> thread.getName().startsWith("job-worker")).count());
+            assertEquals(7, Thread.getAllStackTraces().keySet().stream().filter(thread -> thread.getName().startsWith("job-worker")).count());
         } finally {
             worker.stop();
         }

@@ -6,6 +6,7 @@ import com.av.pixel.auth.admin.AdminSession;
 import com.av.pixel.auth.admin.AdminSessions;
 import com.av.pixel.helper.TransformUtil;
 import com.av.pixel.mapper.ResponseMapper;
+import com.av.pixel.response.base.Response;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -43,6 +45,8 @@ public class AccessRuleInterceptor implements HandlerInterceptor {
     private final byte[] adminKey;
     private final AdminPage page;
     private final AdminSessions sessions;
+    /** Null in tests that have no database */
+    private DatabaseWatch database;
 
     /** Without the admin page: only the key counts. */
     public AccessRuleInterceptor (String adminKey) {
@@ -60,19 +64,32 @@ public class AccessRuleInterceptor implements HandlerInterceptor {
         }
     }
 
+    @Autowired(required = false)
+    void setDatabase (DatabaseWatch database) {
+        this.database = database;
+    }
+
     @Override
     public boolean preHandle (HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         if (!(handler instanceof HandlerMethod method) || !method.getBeanType().getName().startsWith(OUR_PACKAGE)) {
             return true;
         }
         AdminOnly admin = adminRule(method);
-        if (isAllowed(method, request.getHeader(ADMIN_HEADER))) {
+        boolean isAllowed = isAllowed(method, request.getHeader(ADMIN_HEADER));
+        boolean needsSession = !isAllowed && admin != null && admin.page() && page != null && page.isOn(request);
+        // Before anything has begun. Who may not come in hears nothing about the database
+        if ((isAllowed || needsSession) && needsDatabase(method) && database != null && !database.isThereFor(request)) {
+            ResponseEntity<Response<Object>> refusal = DatabaseWatch.refusal(request);
+            write(response, refusal.getStatusCode().value(), refusal.getBody());
+            return false;
+        }
+        if (isAllowed) {
             if (admin != null) {
                 AdminCaller.set(request, AdminCaller.KEY);
             }
             return true;
         }
-        if (admin != null && admin.page() && page != null && page.isOn(request)) {
+        if (needsSession) {
             return hasSession(request, response);
         }
         response.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -98,9 +115,18 @@ public class AccessRuleInterceptor implements HandlerInterceptor {
     }
 
     private static void refuse (HttpServletResponse response, HttpStatus status, String message, String text) throws IOException {
-        response.setStatus(status.value());
+        write(response, status.value(), ResponseMapper.response(status, message, text).getBody());
+    }
+
+    private static void write (HttpServletResponse response, int status, Object body) throws IOException {
+        response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.getOutputStream().write(TransformUtil.toJson(ResponseMapper.response(status, message, text).getBody()).getBytes(StandardCharsets.UTF_8));
+        response.getOutputStream().write(TransformUtil.toJson(body).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static boolean needsDatabase (HandlerMethod method) {
+        OpenToAll open = method.getMethodAnnotation(OpenToAll.class);
+        return open == null || open.needsDatabase();
     }
 
     /** The method first: it can be stricter than its class. */

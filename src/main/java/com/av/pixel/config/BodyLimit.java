@@ -41,7 +41,7 @@ public class BodyLimit extends OncePerRequestFilter {
     private static final long KB = 1024, MB = 1024 * KB;
     private static final long USUAL = 64 * KB;
     /** The old apps send photos of up to 10 MB, together with a few words */
-    private static final long UPLOAD = 11 * MB;
+    static final long UPLOAD = 11 * MB;
 
     /** A video of an iPhone */
     private static final long SAMPLE = 60 * MB;

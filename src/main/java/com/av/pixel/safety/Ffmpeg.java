@@ -1,7 +1,9 @@
 package com.av.pixel.safety;
 
+import com.av.pixel.health.Quiet;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.util.FileSystemUtils;
 
@@ -48,6 +50,7 @@ public class Ffmpeg {
     private final Duration limit;
     private final Semaphore videos = new Semaphore(VIDEOS_AT_ONCE, true);
     private final Semaphore pictures = new Semaphore(PICTURES_AT_ONCE, true);
+    private final Quiet quiet = new Quiet();
     private final boolean there;
 
     @Autowired
@@ -80,10 +83,32 @@ public class Ffmpeg {
     }
 
     /** A place for files that is gone afterwards, whatever happens. */
-    public record Folder (Path path) implements AutoCloseable {
+    public static class Folder implements AutoCloseable {
+
+        private final Path path;
+        private final Quiet quiet;
+
+        private Folder (Path path, Quiet quiet) {
+            this.path = path;
+            this.quiet = quiet;
+        }
+
+        public Path path () {
+            return path;
+        }
 
         public Path file (String name) {
             return path.resolve(name);
+        }
+
+        /** Puts a file into it for ffmpeg. When that fails it is our disk and not the file, so the owner hears it. */
+        public Path write (String name, byte[] body) throws IOException {
+            try {
+                return Files.write(file(name), body);
+            } catch (IOException e) {
+                noPlace(quiet, e);
+                throw e;
+            }
         }
 
         @Override
@@ -97,10 +122,21 @@ public class Ffmpeg {
     }
 
     public Folder folder () {
+        return folder(Path.of(System.getProperty("java.io.tmpdir")));
+    }
+
+    Folder folder (Path disk) {
         try {
-            return new Folder(Files.createTempDirectory(TEMP));
+            return new Folder(Files.createTempDirectory(disk, TEMP), quiet);
         } catch (IOException e) {
+            noPlace(quiet, e);
             throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void noPlace (Quiet quiet, IOException e) {
+        if (quiet.isTime("disk")) {
+            log.error("[CRITICAL] This server cannot write temporary files, probably its disk is full. It cannot check photos and videos: {}", e.getClass().getSimpleName());
         }
     }
 
@@ -218,8 +254,9 @@ public class Ffmpeg {
         }
     }
 
-    /** From a server that was stopped in the middle. */
-    private static void removeLeftovers () {
+    /** From a server that was stopped in the middle. Again every hour, because at the start they are often too young to be sure. */
+    @Scheduled(initialDelay = 1, fixedDelay = 1, timeUnit = TimeUnit.HOURS)
+    void removeLeftovers () {
         Instant old = Instant.now().minus(Duration.ofHours(1));
         try (DirectoryStream<Path> folders = Files.newDirectoryStream(Path.of(System.getProperty("java.io.tmpdir")), TEMP + "*")) {
             for (Path folder : folders) {

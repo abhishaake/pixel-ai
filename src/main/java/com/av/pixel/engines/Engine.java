@@ -23,7 +23,7 @@ public interface Engine {
 
     /**
      * @param file  address of the result when FINISHED
-     * @param code  short word for the log when it did not work
+     * @param code  short word for the log when it did not work. With WAITING: why we do not know more, null when it is really being made
      * @param paid  false when we surely do not pay for it
      */
     record Look (State state, String file, String code, boolean paid) {

@@ -28,7 +28,7 @@ public class FileController {
     private final PrivateFiles files;
 
     /** Answers parts of a file too, because the iPhone plays videos only then. */
-    @OpenToAll(reason = "the signed token names one file and ends by itself, folder store only")
+    @OpenToAll(reason = "the signed token names one file and ends by itself, folder store only", needsDatabase = false)
     @GetMapping("/{token}")
     public ResponseEntity<Resource> read (@PathVariable String token) {
         Permit permit = permit(token, FolderFiles.READ);
@@ -40,7 +40,7 @@ public class FileController {
                 .header("X-Content-Type-Options", "nosniff").body(new ByteArrayResource(body));
     }
 
-    @OpenToAll(reason = "the signed token allows one file of one size and type and ends by itself, folder store only")
+    @OpenToAll(reason = "the signed token allows one file of one size and type and ends by itself, folder store only", needsDatabase = false)
     @PutMapping("/{token}")
     public ResponseEntity<Void> write (@PathVariable String token, HttpServletRequest request) throws IOException {
         Permit permit = permit(token, FolderFiles.WRITE);

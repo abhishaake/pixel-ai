@@ -96,8 +96,7 @@ public class ResultCheckFfmpeg implements ResultCheck {
         }
         long end = clock.millis() + LIMIT.toMillis();
         try (Ffmpeg.Folder folder = ffmpeg.folder()) {
-            Path in = folder.file("in.mp4");
-            Files.write(in, file);
+            Path in = folder.write("in.mp4", file);
             Video video = measure(ffmpeg.probe(in, "mp4", folder.file("probe.json")));
             if (video == null || video.millis() > LONGEST_MILLIS || !takePictures(in, folder)) {
                 return BROKEN;

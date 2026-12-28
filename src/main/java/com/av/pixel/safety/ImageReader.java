@@ -21,7 +21,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -207,10 +207,10 @@ public class ImageReader {
 
     private BufferedImage unpackWithFfmpeg (byte[] file, ImageHeader header) throws IOException {
         try (Ffmpeg.Folder folder = ffmpeg.folder()) {
-            var in = folder.file("in");
+            Path in;
             var out = folder.file("out.png");
             try {
-                Files.write(in, file);
+                in = folder.write("in", file);
             } catch (IOException e) {
                 // Our disk, not the picture
                 throw new UncheckedIOException(e);

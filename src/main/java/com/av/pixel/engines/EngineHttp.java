@@ -1,7 +1,6 @@
 package com.av.pixel.engines;
 
 import javax.net.ssl.SSLHandshakeException;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.ConnectException;
@@ -15,6 +14,7 @@ import java.net.http.HttpResponse.BodySubscriber;
 import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -83,7 +83,9 @@ class EngineHttp {
     private static class Limited implements BodySubscriber<byte[]> {
 
         private final int atMost;
-        private final ByteArrayOutputStream body = new ByteArrayOutputStream();
+        /** Not one array that grows: that needs three times the memory for a large video, and in one piece */
+        private final List<byte[]> body = new ArrayList<>();
+        private int size;
         private final CompletableFuture<byte[]> done = new CompletableFuture<>();
         private Subscription subscription;
 
@@ -108,14 +110,15 @@ class EngineHttp {
                 if (done.isDone()) {
                     return;
                 }
-                if (part.remaining() > atMost - body.size()) {
+                if (part.remaining() > atMost - size) {
                     subscription.cancel();
                     done.completeExceptionally(new TooLarge());
                     return;
                 }
                 byte[] bytes = new byte[part.remaining()];
                 part.get(bytes);
-                body.writeBytes(bytes);
+                body.add(bytes);
+                size += bytes.length;
             }
         }
 
@@ -126,7 +129,17 @@ class EngineHttp {
 
         @Override
         public void onComplete () {
-            done.complete(body.toByteArray());
+            // One after the other, because for this moment a body is there twice
+            synchronized (Limited.class) {
+                byte[] whole = new byte[size];
+                int at = 0;
+                for (byte[] part : body) {
+                    System.arraycopy(part, 0, whole, at, part.length);
+                    at += part.length;
+                }
+                body.clear();
+                done.complete(whole);
+            }
         }
     }
 }

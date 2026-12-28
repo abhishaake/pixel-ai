@@ -21,6 +21,7 @@ import com.av.pixel.engines.Engine.Sent;
 import com.av.pixel.engines.Engine.Work;
 import com.av.pixel.engines.Engines;
 import com.av.pixel.files.PrivateFiles;
+import com.av.pixel.health.Quiet;
 import com.av.pixel.helper.UserTokenHelper;
 import com.av.pixel.jobs.Job.Attempt;
 import com.av.pixel.jobs.Job.Outcome;
@@ -38,14 +39,19 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
+import software.amazon.awssdk.core.exception.SdkException;
 
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
@@ -74,6 +80,15 @@ public class JobSteps {
     static final int MOST_BAD_LOOKS = 3;
     /** The video is ready and good, so it does not wait longer for its music. That is about eight minutes. */
     static final int MOST_WAITS_FOR_MUSIC = 10;
+    /** A finished file is paid for. After so many tries, about 100 seconds, the owner hears that it has no place. It goes on up to MOST_UNKNOWN */
+    static final int TRIES_BEFORE_ALARM = 5;
+    /** The AI company has finished, and its file is not yet safe with us, or not yet given to the user */
+    private static final Set<Stage> FINISHED = Set.of(Stage.COLLECTING, Stage.CHECKING, Stage.STORING);
+    /** A server cuts so many clips at once, because each is in memory. Many more jobs than that are sent at the same time */
+    private static final int CUTS_AT_ONCE = 2;
+    private static final Duration WAIT_FOR_CUT = Duration.ofSeconds(30);
+    /** Codes of an engine when it said that it finished and then gave us nothing to use */
+    private static final Set<String> NO_FILE = Set.of("no-file", "answer-size");
     /** In {@code tries} each answer "could not look" counts this much, so that crashes are still counted apart. */
     private static final int UNKNOWN = 100;
 
@@ -106,6 +121,8 @@ public class JobSteps {
     private final int pollSeconds;
     private final FreePictures free;
     private final Notices notices;
+    private final Quiet quiet = new Quiet();
+    private final Semaphore cuts = new Semaphore(CUTS_AT_ONCE, true);
 
     public JobSteps (JobStore store, Wallet wallet, SpendLimit limit, Tries tries, PrivateFiles files, PhotoService photos, ClipCutter cutter,
                      ResultCheck resultCheck, Music music, Engines engines, ContentPublisher content, Consent consent, Codes codes,
@@ -143,13 +160,49 @@ public class JobSteps {
     }
 
     /** After an error. A turn that lost its job changes nothing any more. */
-    void failed (Job job) {
+    void failed (Job job, Throwable problem) {
+        if (FINISHED.contains(job.getStage()) && isAway(problem)) {
+            waitForStorage(job);
+            return;
+        }
         int count = job.getTries() % UNKNOWN;
         boolean settling = job.getStage() == Stage.HOLDING || job.getStage() == Stage.ENDING;
         if (settling && count == MOST_TRIES) {
             log.error("[CRITICAL] The credits of job {} could not be settled in {} tries. It goes on trying", job.getId(), count);
         }
         store.release(job, !settling && count >= MOST_TRIES ? store.now() : pause(job, count));
+    }
+
+    /** The storage or the company's file server cannot be used at the moment. An error of our own code is something else: it stays. */
+    private static boolean isAway (Throwable problem) {
+        return problem instanceof DownloadFailed || problem instanceof SdkException || problem instanceof UncheckedIOException;
+    }
+
+    /**
+     * As when a checker is away, it tries for 20 minutes instead of five times: the video is made and paid for. The company
+     * keeps its file for an hour, and every job ends after 30 minutes, so the file is still there at the last try.
+     */
+    private void waitForStorage (Job job) {
+        int unknown = job.getTries() / UNKNOWN + 1;
+        if (unknown >= MOST_UNKNOWN) {
+            log.error("[CRITICAL] The finished file of job {} could not be fetched or stored for 20 minutes", job.getId());
+            finish(job, new Update(), Outcome.FAILED, LATER);
+            return;
+        }
+        if (unknown == TRIES_BEFORE_ALARM) {
+            alarm("storage", "Finished files cannot be fetched or stored, for example that of job {}, stage {}. It goes on trying for 20 minutes",
+                    job.getId(), job.getStage());
+        }
+        store.again(job, new Update(), job.getStage(), unknown * UNKNOWN, pause(job, unknown));
+    }
+
+    /** For what hits many jobs at once: the owner gets one line, and the log all of them. */
+    private void alarm (String fault, String line, Object... values) {
+        if (quiet.isTime(fault)) {
+            log.error("[CRITICAL] " + line, values);
+        } else {
+            log.warn(line, values);
+        }
     }
 
     private void work (Job job) {
@@ -354,7 +407,11 @@ public class JobSteps {
                 }
                 case BROKEN, GONE -> {
                     close(job, change, attempt, look.code(), look.paid());
-                    log.warn("Job {} step {} did not work: {}", job.getId(), job.getStep() + 1, look.code());
+                    if (NO_FILE.contains(look.code())) {
+                        alarm("no-file", "The AI company says that it finished job {}, but we find no file in its answer: {}", job.getId(), look.code());
+                    } else {
+                        log.warn("Job {} step {} did not work: {}", job.getId(), job.getStep() + 1, look.code());
+                    }
                     isBroken = true;
                 }
             }
@@ -367,6 +424,9 @@ public class JobSteps {
             log.warn("Nobody knows whether step {} of job {} was taken. It is sent once more", job.getStep() + 1, job.getId());
             store.next(job, change, Stage.READY, store.now());
         } else {
+            if (!isBroken) {
+                alarm("no-answer", "The AI company gave no answer that we understand to what was sent for job {}, two times", job.getId());
+            }
             backup(job, change, isBroken ? null : LATER);
         }
     }
@@ -388,6 +448,9 @@ public class JobSteps {
         if (cancelled == Cancelled.UNKNOWN && store.now().before(plus(attempt.getSentAt(), longest))) {
             // It may be finished, and then we have paid for it
             return look;
+        }
+        if (look.code() != null) {
+            alarm("no-look", "The AI company gives no answer that we understand about work it took, for example job {}: {}", job.getId(), look.code());
         }
         return new Look(Engine.State.BROKEN, null, "time-limit", true);
     }
@@ -414,7 +477,7 @@ public class JobSteps {
         }
         FileType type = FileType.of(body);
         if (type == null) {
-            log.error("Job {} step {} gave a file of an unknown type", job.getId(), job.getStep() + 1);
+            alarm("file-type", "The AI company gave a file for job {} step {} that is no picture or video we know", job.getId(), job.getStep() + 1);
             backup(job, close(job, new Update(), attempt, "file-type", true), null);
             return;
         }
@@ -482,10 +545,11 @@ public class JobSteps {
             try {
                 body = withMusic(job, body);
             } catch (Busy e) {
-                int waits = job.getTries() / UNKNOWN + 1;
+                int waits = job.getMusicWaits() + 1;
                 Date next = pause(job, waits);
                 if (waits < MOST_WAITS_FOR_MUSIC && next.before(end(job))) {
-                    store.again(job, new Update(), Stage.STORING, waits * UNKNOWN, next);
+                    // What was counted for the storage stays. Only this try was none
+                    store.again(job, new Update().set("musicWaits", waits), Stage.STORING, job.getTries() / UNKNOWN * UNKNOWN, next);
                     return;
                 }
                 log.error("[CRITICAL] This server was too busy to add the music to job {}. The video is given without it", job.getId());
@@ -651,9 +715,7 @@ public class JobSteps {
         if (key != null && files.get(key) != null) {
             return key;
         }
-        byte[] whole = files.get(clip.getKey());
-        store.renew(job);
-        byte[] cut = whole == null ? null : cutter.cut(whole, seconds);
+        byte[] cut = cut(job, clip, seconds);
         if (cut == null) {
             log.error("[CRITICAL] The clip of job {} cannot be cut", job.getId());
             return null;
@@ -667,6 +729,27 @@ public class JobSteps {
         store.keep(job, new Update().set("made." + name, key));
         files.put(key, cut, FileType.MP4.type());
         return key;
+    }
+
+    private byte[] cut (Job job, Photo clip, int seconds) {
+        boolean inside = false;
+        try {
+            inside = cuts.tryAcquire(WAIT_FOR_CUT.toMillis(), TimeUnit.MILLISECONDS);
+            if (!inside) {
+                throw new Busy(false);
+            }
+            store.renew(job);
+            byte[] whole = files.get(clip.getKey());
+            store.renew(job);
+            return whole == null ? null : cutter.cut(whole, seconds);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Busy(false);
+        } finally {
+            if (inside) {
+                cuts.release();
+            }
+        }
     }
 
     /** A day after the latest moment at which the job can end, so that somebody can try again with the same photo. */

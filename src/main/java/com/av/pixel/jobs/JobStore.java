@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -40,6 +41,11 @@ public class JobStore {
     /** Raw and middle files, for finding out what went wrong */
     static final Duration KEEP_FILES = Duration.ofHours(24);
     private static final Duration SHOW_FAILED = Duration.ofDays(7);
+
+    /** Everybody in turn */
+    static final String WAITS_LONGEST = "due";
+    /** Who came first is finished first, instead of all waiting for the last one */
+    static final String CREATED_FIRST = "created";
 
     private static final FindAndModifyOptions NEW = FindAndModifyOptions.options().returnNew(true);
 
@@ -167,12 +173,21 @@ public class JobStore {
         return mongoTemplate.find(Query.query(Criteria.where("_id").in(ids)), Job.class);
     }
 
-    /** Gives the job that waits longest to this worker. Counts as a try, so a crash counts too. */
+    /** Gives the job that waits longest to this worker, whatever its stage. */
     Job claim () {
+        return claim(EnumSet.allOf(Stage.class), WAITS_LONGEST);
+    }
+
+    /**
+     * Counts as a try, so a crash counts too.
+     *
+     * @param first {@link #WAITS_LONGEST} or {@link #CREATED_FIRST}
+     */
+    Job claim (Collection<Stage> stages, String first) {
         Date now = now();
-        return mongoTemplate.findAndModify(Query.query(Criteria.where("active").is(true).and("due").lte(now)
+        return mongoTemplate.findAndModify(Query.query(Criteria.where("active").is(true).and("stage").in(stages).and("due").lte(now)
                         .orOperator(Criteria.where("leaseUntil").is(null), Criteria.where("leaseUntil").lte(now)))
-                        .with(Sort.by(Sort.Direction.ASC, "due")),
+                        .with(Sort.by(Sort.Direction.ASC, first)),
                 new Update().inc("turn", 1).inc("tries", 1).set("leaseUntil", in(LEASE)), NEW, Job.class);
     }
 

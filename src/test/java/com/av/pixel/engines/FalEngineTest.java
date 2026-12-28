@@ -239,6 +239,16 @@ class FalEngineTest {
         assertEquals(new Look(State.WAITING, null, "http-302", true), lookAt(completed, 302, ""));
     }
 
+    /** Really being made has no code. Then the owner is only told about the other. */
+    @Test
+    void aLookThatSaysNothingWeKnowIsNotTheSameAsBeingMade () {
+        assertEquals(new Look(State.WAITING, null, null, true), lookAt("{\"status\":\"IN_QUEUE\",\"queue_position\":3}", 200, ""));
+        assertEquals(new Look(State.WAITING, null, null, true), lookAt("{\"status\":\"IN_PROGRESS\"}", 200, ""));
+        for (String nonsense : List.of("<html>", "", "[]", "7", "{}", "{\"status\":7}", "{\"status\":\"SOON\"}")) {
+            assertEquals(new Look(State.WAITING, null, "answer", true), lookAt(nonsense, 200, ""), nonsense);
+        }
+    }
+
     @Test
     void wordsOfFalNeverBecomeACode () {
         Look look = lookAt("{\"status\":\"COMPLETED\"}", 422, "{\"detail\":[{\"type\":\"" + PROMPT + "\",\"msg\":\"" + PROMPT + "\"}]}");

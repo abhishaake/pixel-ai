@@ -113,7 +113,7 @@ public class ClipCheck implements ClipCutter {
             return refused(UNREADABLE);
         }
         try (Ffmpeg.Folder folder = ffmpeg.folder()) {
-            Path in = Files.write(folder.file("in.mp4"), file);
+            Path in = folder.write("in.mp4", file);
             Size sent = measure(in, folder);
             if (sent == null || sent.isTooMuch()) {
                 return refused(UNREADABLE);
@@ -152,7 +152,7 @@ public class ClipCheck implements ClipCutter {
     @Override
     public byte[] cut (byte[] clip, int seconds) {
         try (Ffmpeg.Folder folder = ffmpeg.folder()) {
-            Path in = Files.write(folder.file("in.mp4"), clip);
+            Path in = folder.write("in.mp4", clip);
             Path out = folder.file("cut.mp4");
             return copy(in, seconds, out) ? Files.readAllBytes(out) : null;
         } catch (IOException e) {

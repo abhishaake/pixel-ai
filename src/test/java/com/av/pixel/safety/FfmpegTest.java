@@ -1,8 +1,18 @@
 package com.av.pixel.safety;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
+import org.springframework.scheduling.config.FixedDelayTask;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -155,6 +165,55 @@ class FfmpegTest {
             assertTrue(Files.exists(fresh), "another server may still use it");
         } finally {
             Files.delete(fresh);
+        }
+    }
+
+    /** A server that starts again right after a crash finds them too young, so it has to look again later. */
+    @Test
+    void whatACrashLeftIsAlsoRemovedLater () throws Exception {
+        Path temp = Path.of(System.getProperty("java.io.tmpdir"));
+        Path left = Files.createTempDirectory(temp, "pixel-look-test");
+        try (AnnotationConfigApplicationContext server = new AnnotationConfigApplicationContext()) {
+            server.registerBean(Ffmpeg.class, () -> new Ffmpeg("true", "true", PATIENCE, Duration.ofSeconds(5)));
+            server.register(Schedule.class);
+            server.refresh();
+            assertTrue(Files.exists(left));
+            var tasks = server.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks();
+            assertEquals(1, tasks.size());
+            assertEquals(Duration.ofHours(1), ((FixedDelayTask) tasks.iterator().next().getTask()).getIntervalDuration());
+            Files.setLastModifiedTime(left, FileTime.from(Instant.now().minus(Duration.ofMinutes(61))));
+            tasks.iterator().next().getTask().getRunnable().run();
+            assertFalse(Files.exists(left));
+        } finally {
+            Files.deleteIfExists(left);
+        }
+    }
+
+    @EnableScheduling
+    static class Schedule {
+    }
+
+    /** A folder where nothing can be written is for us the same as a full disk. */
+    @Test
+    void aFullDiskReachesTheOwnerOnce () throws Exception {
+        ListAppender<ILoggingEvent> log = new ListAppender<>();
+        log.start();
+        Logger logger = (Logger) LoggerFactory.getLogger(Ffmpeg.class);
+        logger.addAppender(log);
+        try {
+            Ffmpeg first = script("", PATIENCE), second = script("", PATIENCE);
+            for (int i = 0; i < 20; i++) {
+                try (Ffmpeg.Folder temp = first.folder(folder)) {
+                    Files.delete(temp.path());
+                    assertThrows(IOException.class, () -> temp.write("in", new byte[10]));
+                }
+                assertThrows(UncheckedIOException.class, () -> second.folder(folder.resolve("gone")));
+            }
+            List<String> critical = log.list.stream().map(ILoggingEvent::getFormattedMessage).filter(line -> line.startsWith("[CRITICAL] This server cannot write")).toList();
+            assertEquals(2, critical.size(), "one for each of the two: " + critical);
+            assertTrue(critical.stream().noneMatch(line -> line.contains(folder.toString())));
+        } finally {
+            logger.detachAppender(log);
         }
     }
 }

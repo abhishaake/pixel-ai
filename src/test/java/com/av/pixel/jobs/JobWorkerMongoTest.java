@@ -20,11 +20,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import software.amazon.awssdk.core.exception.SdkClientException;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -649,6 +653,57 @@ class JobWorkerMongoTest {
         assertEquals(5, bench.engine.downloads);
     }
 
+    /** The storage or the file server of the company is away. The video is made and paid for, so it is not given up after 100 seconds. */
+    @Test
+    void aFinishedVideoWaitsForTheStorage () {
+        for (Stage stage : List.of(Stage.COLLECTING, Stage.CHECKING, Stage.STORING)) {
+            for (RuntimeException away : List.of(new UncheckedIOException(new IOException("full")), new DownloadFailed("http-503", true),
+                    SdkClientException.create("no answer"))) {
+                reset();
+                String id = Bench.start(one, "one");
+                Job job = bench.until(one, id, stage);
+                for (long end = bench.clock.millis() + 15 * 60_000; bench.clock.millis() < end; bench.pass(61)) {
+                    assertTrue(one.store.claim() != null, "it is tried again within a minute");
+                    one.steps.failed(bench.job(id), away);
+                    assertEquals(stage, bench.job(id).getStage());
+                }
+                assertEquals(Bench.START - job.getCredits(), bench.wallet.balance(Bench.USER).credits(), "nobody gets the credits back while there is hope");
+                end(one, id, Outcome.DONE, null);
+                assertEquals(1, bench.engine.requests.size(), "it is not made again");
+            }
+        }
+    }
+
+    @Test
+    void afterTwentyMinutesWithoutStorageTheCreditsGoBack () {
+        bench.engine.downloadFails = new DownloadFailed("no-answer", true);
+        String id = Bench.start(one, "one-backup");
+        Job begin = bench.until(one, id, Stage.COLLECTING);
+        long since = bench.clock.millis();
+        Job job = end(one, id, Outcome.FAILED, "later");
+        long minutes = (job.getEnded().getTime() - since) / 60_000;
+        assertTrue(minutes >= 18 && minutes <= 22, minutes + " minutes");
+        assertEquals(1, bench.engine.requests.size(), "a second video would have the same trouble");
+        assertTrue(job.getAttempts().getFirst().getCostMicros() > 0, "we pay for it although nobody gets it");
+        assertNull(begin.getOutcome());
+    }
+
+    /** With many jobs and one worker of each kind, the first ones are finished first. */
+    @Test
+    void theStoreGivesOnlyTheStagesThatWereAskedForAndTheFirstWhoCame () {
+        String id = Bench.start(one, "one");
+        bench.until(one, id, Stage.COLLECTING);
+        Job newer = bench.job(id);
+        Job older = bench.job(id).setId("U2:x").setUserCode("U2").setCreated(new Date(newer.getCreated().getTime() - 1000)).setDue(newer.getDue());
+        newer.setDue(new Date(newer.getDue().getTime() - 5000));
+        bench.mongo.save(newer);
+        bench.mongo.insert(older);
+        assertNull(one.store.claim(List.of(Stage.READY, Stage.STORING), JobStore.CREATED_FIRST));
+        assertEquals("U2:x", one.store.claim(List.of(Stage.COLLECTING), JobStore.CREATED_FIRST).getId());
+        assertEquals(id, one.store.claim(List.of(Stage.COLLECTING), JobStore.CREATED_FIRST).getId());
+        assertNull(one.store.claim(List.of(Stage.COLLECTING), JobStore.WAITS_LONGEST));
+    }
+
     @Test
     void aServerThatStopsAlwaysAtTheSamePlaceDoesNotTryForever () {
         String id = Bench.start(one, "one");
@@ -668,7 +723,7 @@ class JobWorkerMongoTest {
         Server broken = bench.server();
         for (int i = 0; i < 12; i++) {
             Job job = broken.store.claim();
-            broken.steps.failed(job);
+            broken.steps.failed(job, new IllegalStateException("away"));
             assertEquals(Stage.ENDING, bench.job(id).getStage());
             bench.pass(60);
         }
@@ -900,6 +955,23 @@ class JobWorkerMongoTest {
         assertEquals("video", result(job));
         assertEquals(10, bench.music.lengths.size());
         assertTrue(minutes(job) < 10, minutes(job) + " minutes");
+    }
+
+    /** The storage was away for more than seven minutes, and when it is back ffmpeg is busy once. */
+    @Test
+    void aBusyServerAfterALongFaultOfTheStorageStillAddsTheMusic () {
+        bench.withMusic("one");
+        String id = Bench.start(one, "one");
+        bench.until(one, id, Stage.STORING);
+        for (int i = 0; i < 12; i++) {
+            assertEquals(id, one.store.claim().getId());
+            one.steps.failed(bench.job(id), SdkClientException.create("no answer"));
+            bench.pass(61);
+        }
+        bench.music.busy = 3;
+        Job job = end(one, id, Outcome.DONE, null);
+        assertEquals("video with a beat", result(job));
+        assertEquals(3, job.getMusicWaits());
     }
 
     /** The time of the whole job ends while it waits. Then the video is given as it is. */

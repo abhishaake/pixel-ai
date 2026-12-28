@@ -72,7 +72,7 @@ class BodyLimitTest {
     private static ServletWebServerApplicationContext server;
 
     @Configuration
-    @Import({BodyLimit.class, BodyLimit.Refusals.class, WebConfig.class, Interceptor.class, ExceptionResolver.class,
+    @Import({SlowBodies.class, BodyLimit.class, BodyLimit.Refusals.class, WebConfig.class, Interceptor.class, ExceptionResolver.class,
             JobController.class, FileController.class, ImagesController.class, ContentAdminController.class})
     static class Parts {
 
