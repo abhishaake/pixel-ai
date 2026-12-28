@@ -1,0 +1,2877 @@
+{
+ "effects": [
+  {
+   "id": "happy-dance",
+   "ready": true,
+   "order": 10,
+   "title": "Happy Dance",
+   "line": "A cheerful full-body dance",
+   "group": "Dance",
+   "kind": "video",
+   "credits": 260,
+   "search": [
+    "dancing",
+    "music"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, head to feet visible",
+     "subject": "person",
+     "frame": "full"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "dreamactor-2",
+      "tier": "standard",
+      "images": [
+       "photo"
+      ],
+      "clip": "ref/dance/happy"
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "sound": "music",
+   "adultsOnly": true,
+   "seconds": 5
+  },
+  {
+   "id": "street-dance",
+   "ready": true,
+   "order": 20,
+   "title": "Street Dance",
+   "line": "Sharp street moves and a cool pose",
+   "group": "Dance",
+   "kind": "video",
+   "credits": 260,
+   "search": [
+    "dancing",
+    "music",
+    "hip",
+    "hop"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, head to feet visible",
+     "subject": "person",
+     "frame": "full"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "dreamactor-2",
+      "tier": "standard",
+      "images": [
+       "photo"
+      ],
+      "clip": "ref/dance/street"
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "sound": "music",
+   "adultsOnly": true,
+   "seconds": 5
+  },
+  {
+   "id": "pet-dance",
+   "ready": true,
+   "order": 30,
+   "title": "Pet Dance",
+   "line": "Your pet gets up and dances",
+   "group": "Dance",
+   "kind": "video",
+   "credits": 200,
+   "search": [
+    "dog",
+    "puppy",
+    "cat",
+    "kitten",
+    "pet",
+    "dancing",
+    "music"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your pet",
+     "hint": "1 photo of one pet",
+     "subject": "pet"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for pet-dance, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 420
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "birthday-wish",
+   "ready": true,
+   "order": 10,
+   "title": "Birthday Wish",
+   "line": "Candles, confetti and a wish",
+   "group": "Family",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "cake",
+    "party",
+    "candle",
+    "mum",
+    "mom",
+    "dad",
+    "friend",
+    "child"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for birthday-wish, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for birthday-wish, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "bring-old-photo-to-life",
+   "ready": true,
+   "order": 20,
+   "title": "Bring Old Photo to Life",
+   "line": "Your photo blinks, smiles and moves",
+   "group": "Family",
+   "kind": "video",
+   "credits": 200,
+   "search": [
+    "animate",
+    "alive",
+    "grandma",
+    "grandpa",
+    "grandmother",
+    "grandfather",
+    "old",
+    "memory"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your old photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "quality",
+     "key": "size",
+     "label": "Quality",
+     "options": [
+      {
+       "id": "small",
+       "label": "Small",
+       "credits": 140
+      },
+      {
+       "id": "standard",
+       "label": "Standard",
+       "credits": 200
+      }
+     ]
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for bring-old-photo-to-life, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 420,
+    "variants": [
+     {
+      "key": "size",
+      "option": "small",
+      "step": 1,
+      "tier": "480p"
+     }
+    ]
+   },
+   "seconds": 5,
+   "sound": "sound",
+   "sameFrame": true
+  },
+  {
+   "id": "through-the-years",
+   "ready": true,
+   "order": 30,
+   "title": "Through the Years",
+   "line": "Watch one face grow older gently",
+   "group": "Family",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "old",
+    "age",
+    "older",
+    "aging",
+    "time"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for through-the-years, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for through-the-years, steps 2.",
+      "images": [
+       "photo"
+      ],
+      "endImage": "step1"
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "family-hug",
+   "ready": true,
+   "order": 40,
+   "title": "Family Hug",
+   "line": "Two people share a warm hug",
+   "group": "Family",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "grandma",
+    "grandpa",
+    "grandmother",
+    "grandfather",
+    "mum",
+    "mom",
+    "dad",
+    "friend",
+    "love"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "first",
+     "label": "Person 1",
+     "hint": "One person, clear face",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "photo",
+     "key": "second",
+     "label": "Person 2",
+     "hint": "One person, clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for family-hug, steps 1.",
+      "images": [
+       "first",
+       "second"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for family-hug, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "studio-mic",
+   "ready": true,
+   "order": 10,
+   "title": "Studio Mic",
+   "line": "Sing in a recording studio",
+   "group": "Fun",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "singer",
+    "song",
+    "music",
+    "sing"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for studio-mic, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for studio-mic, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "dream-trip",
+   "ready": true,
+   "order": 20,
+   "title": "Dream Trip",
+   "line": "Step into a holiday far away",
+   "group": "Fun",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "holiday",
+    "travel",
+    "beach"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for dream-trip, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for dream-trip, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "superhero-power-up",
+   "ready": true,
+   "order": 30,
+   "title": "Superhero Power-Up",
+   "line": "Lights, cape and lift-off",
+   "group": "Fun",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "superhero",
+    "cape"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, waist up or more",
+     "subject": "person",
+     "frame": "waist"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for superhero-power-up, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for superhero-power-up, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "stadium-fan-cam",
+   "ready": true,
+   "order": 40,
+   "title": "Stadium Fan Cam",
+   "line": "You, on the big screen",
+   "group": "Fun",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "football",
+    "sport",
+    "crowd"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for stadium-fan-cam, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for stadium-fan-cam, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "winning-moment",
+   "ready": true,
+   "order": 50,
+   "title": "Winning Moment",
+   "line": "Lift the cup as confetti falls",
+   "group": "Fun",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "trophy",
+    "football",
+    "sport",
+    "champion"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for winning-moment, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for winning-moment, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "pet-with-a-job",
+   "ready": true,
+   "order": 60,
+   "title": "Pet With a Job",
+   "line": "Your pet goes to work",
+   "group": "Fun",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "dog",
+    "puppy",
+    "cat",
+    "kitten",
+    "pet",
+    "work",
+    "office"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your pet",
+     "hint": "1 photo of one pet",
+     "subject": "pet"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for pet-with-a-job, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for pet-with-a-job, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "tiny-me",
+   "ready": true,
+   "order": 70,
+   "title": "Tiny Me",
+   "line": "A tiny you on a giant desk",
+   "group": "Fun",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "small",
+    "mini"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, head to feet visible",
+     "subject": "person",
+     "frame": "full"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for tiny-me, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for tiny-me, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "squishy-toy-me",
+   "ready": true,
+   "order": 80,
+   "title": "Squishy Toy Me",
+   "line": "You, as a soft squishy toy",
+   "group": "Fun",
+   "kind": "video",
+   "credits": 200,
+   "search": [
+    "toy",
+    "selfie"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "quality",
+     "key": "size",
+     "label": "Quality",
+     "options": [
+      {
+       "id": "small",
+       "label": "Small",
+       "credits": 140
+      },
+      {
+       "id": "standard",
+       "label": "Standard",
+       "credits": 200
+      }
+     ]
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for squishy-toy-me, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 420,
+    "variants": [
+     {
+      "key": "size",
+      "option": "small",
+      "step": 1,
+      "tier": "480p"
+     }
+    ]
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "strong-flex",
+   "ready": true,
+   "order": 90,
+   "title": "Strong Flex",
+   "line": "A big, funny flex",
+   "group": "Fun",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "muscle",
+    "muscles",
+    "gym",
+    "strong",
+    "arms",
+    "selfie"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, waist up or more",
+     "subject": "person",
+     "frame": "waist"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for strong-flex, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for strong-flex, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "adultsOnly": true,
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "stage-star",
+   "ready": true,
+   "order": 10,
+   "title": "Stage Star",
+   "line": "Bright lights and a cheering crowd",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "singer",
+    "concert",
+    "music"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, waist up or more",
+     "subject": "person",
+     "frame": "waist"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for stage-star, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for stage-star, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "fly-over-the-city",
+   "ready": true,
+   "order": 20,
+   "title": "Fly Over the City",
+   "line": "Glide above the rooftops",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "flying",
+    "sky"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, head to feet visible",
+     "subject": "person",
+     "frame": "full"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for fly-over-the-city, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for fly-over-the-city, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "action-hero",
+   "ready": true,
+   "order": 30,
+   "title": "Action Hero",
+   "line": "Stay calm as sparks fly",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "movie",
+    "film",
+    "explosion"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, waist up or more",
+     "subject": "person",
+     "frame": "waist"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for action-hero, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for action-hero, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "dragon-ride",
+   "ready": true,
+   "order": 40,
+   "title": "Dragon Ride",
+   "line": "Ride through the clouds",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "fantasy",
+    "flying"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for dragon-ride, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for dragon-ride, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "fire-and-water",
+   "ready": true,
+   "order": 50,
+   "title": "Fire and Water",
+   "line": "Flames on one side, waves on the other",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "flame",
+    "power"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for fire-and-water, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for fire-and-water, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "red-carpet",
+   "ready": true,
+   "order": 60,
+   "title": "Red Carpet",
+   "line": "Cameras flash as you arrive",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "celebrity",
+    "dress",
+    "suit",
+    "star"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, head to feet visible",
+     "subject": "person",
+     "frame": "full"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for red-carpet, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for red-carpet, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "night-drive",
+   "ready": true,
+   "order": 70,
+   "title": "Night Drive",
+   "line": "City lights through the windscreen",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "car",
+    "driving",
+    "road"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for night-drive, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for night-drive, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "giant-cat-friend",
+   "ready": true,
+   "order": 80,
+   "title": "Giant Cat Friend",
+   "line": "A friendly cat the size of a house",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "cat"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, head to feet visible",
+     "subject": "person",
+     "frame": "full"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for giant-cat-friend, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for giant-cat-friend, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "camera-orbit",
+   "ready": true,
+   "order": 90,
+   "title": "Camera Orbit",
+   "line": "The camera circles around you",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 240,
+   "search": [
+    "rotate",
+    "360"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, waist up or more",
+     "subject": "person",
+     "frame": "waist"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for camera-orbit, steps 1.",
+      "images": [
+       "photo"
+      ]
+     },
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for camera-orbit, steps 2.",
+      "images": [
+       "step1"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 480
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "space-zoom",
+   "ready": true,
+   "order": 100,
+   "title": "Space Zoom",
+   "line": "From your photo out to the stars",
+   "group": "Cinematic",
+   "kind": "video",
+   "credits": 200,
+   "search": [
+    "earth",
+    "space",
+    "planet"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "quality",
+     "key": "size",
+     "label": "Quality",
+     "options": [
+      {
+       "id": "small",
+       "label": "Small",
+       "credits": 140
+      },
+      {
+       "id": "standard",
+       "label": "Standard",
+       "credits": 200
+      }
+     ]
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "h3-max-turbo",
+      "tier": "768p",
+      "prompt": "Invented words for space-zoom, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 420,
+    "variants": [
+     {
+      "key": "size",
+      "option": "small",
+      "step": 1,
+      "tier": "480p"
+     }
+    ]
+   },
+   "seconds": 5,
+   "sound": "sound"
+  },
+  {
+   "id": "make-it-hd",
+   "ready": true,
+   "order": 10,
+   "title": "Make It HD",
+   "line": "Sharper, clearer and larger",
+   "group": "Repair",
+   "kind": "image",
+   "credits": 25,
+   "search": [
+    "blurry",
+    "sharp",
+    "quality",
+    "old"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 blurry or small photo",
+     "subject": "any"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedvr-2",
+      "tier": "2x",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   },
+   "sameFrame": true
+  },
+  {
+   "id": "repair-old-photo",
+   "ready": true,
+   "order": 20,
+   "title": "Repair Old Photo",
+   "line": "Removes scratches and folds",
+   "group": "Repair",
+   "kind": "image",
+   "credits": 45,
+   "search": [
+    "restore",
+    "fix",
+    "grandma",
+    "scratch",
+    "torn",
+    "damaged"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your old photo",
+     "hint": "The clearest scan you have",
+     "subject": "any"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for repair-old-photo, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   },
+   "sameFrame": true
+  },
+  {
+   "id": "new-background",
+   "ready": true,
+   "order": 30,
+   "title": "New Background",
+   "line": "Keep the person, change the place",
+   "group": "Repair",
+   "kind": "image",
+   "credits": 45,
+   "search": [
+    "place",
+    "change",
+    "remove"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo of a person or thing",
+     "subject": "any"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for new-background, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "colour-my-old-photo",
+   "ready": true,
+   "order": 40,
+   "title": "Colour My Old Photo",
+   "line": "Adds natural colour",
+   "group": "Repair",
+   "kind": "image",
+   "credits": 45,
+   "search": [
+    "restore",
+    "color",
+    "colorize",
+    "grandma",
+    "black",
+    "white"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your old photo",
+     "hint": "1 black-and-white photo",
+     "subject": "any"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for colour-my-old-photo, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   },
+   "sameFrame": true
+  },
+  {
+   "id": "3d-cartoon-me",
+   "ready": true,
+   "order": 10,
+   "title": "3D Cartoon Me",
+   "line": "A friendly 3D character of you",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "cartoon",
+    "avatar",
+    "selfie"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for 3d-cartoon-me, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180,
+    "free": [
+     {
+      "model": "muse-image-2",
+      "tier": "edit",
+      "prompt": "Invented words for 3d-cartoon-me, free 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ]
+   },
+   "free": true
+  },
+  {
+   "id": "80s-portrait",
+   "ready": true,
+   "order": 20,
+   "title": "80s Portrait",
+   "line": "Big hair and studio colours",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "selfie",
+    "retro",
+    "eighties"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for 80s-portrait, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "90s-yearbook",
+   "ready": true,
+   "order": 30,
+   "title": "90s Yearbook",
+   "line": "A classic school picture",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "selfie",
+    "retro",
+    "nineties",
+    "school"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for 90s-yearbook, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "pro-headshot",
+   "ready": true,
+   "order": 40,
+   "title": "Pro Headshot",
+   "line": "Ready for work and profiles",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 45,
+   "search": [
+    "work",
+    "job",
+    "linkedin",
+    "cv",
+    "selfie"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for pro-headshot, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "anime-portrait",
+   "ready": true,
+   "order": 50,
+   "title": "Anime Portrait",
+   "line": "You, drawn in anime style",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "cartoon",
+    "manga"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for anime-portrait, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "instant-film",
+   "ready": true,
+   "order": 60,
+   "title": "Instant Film",
+   "line": "Soft colours in a white frame",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "selfie",
+    "polaroid"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for instant-film, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "boxed-toy-figure",
+   "ready": true,
+   "order": 70,
+   "title": "Boxed Toy Figure",
+   "line": "You, as a toy in its box",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 45,
+   "search": [
+    "doll",
+    "box",
+    "action",
+    "figure"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "gpt-image-2-6",
+      "tier": "standard",
+      "prompt": "Invented words for boxed-toy-figure, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "black-and-white-studio",
+   "ready": true,
+   "order": 80,
+   "title": "Black-and-White Studio",
+   "line": "Soft studio light",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "selfie",
+    "bw"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for black-and-white-studio, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "painted-portrait",
+   "ready": true,
+   "order": 90,
+   "title": "Painted Portrait",
+   "line": "Painted in oils",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "art",
+    "painting"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for painted-portrait, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "caricature",
+   "ready": true,
+   "order": 100,
+   "title": "Caricature",
+   "line": "A playful drawing of you",
+   "group": "Portraits",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "cartoon",
+    "funny",
+    "drawing"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for caricature, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "new-hairstyle",
+   "ready": true,
+   "order": 10,
+   "title": "New Hairstyle",
+   "line": "See a new cut before you book",
+   "group": "Try-on",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "haircut",
+    "bob"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for new-hairstyle, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   },
+   "adultsOnly": true
+  },
+  {
+   "id": "outfit-try-on",
+   "ready": true,
+   "order": 20,
+   "title": "Outfit Try-On",
+   "line": "See an outfit on you",
+   "group": "Try-on",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "clothes",
+    "dress",
+    "fashion"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo, head to feet visible",
+     "subject": "person",
+     "frame": "full"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for outfit-try-on, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   },
+   "adultsOnly": true
+  },
+  {
+   "id": "new-hair-colour",
+   "ready": true,
+   "order": 30,
+   "title": "New Hair Colour",
+   "line": "Try a new colour",
+   "group": "Try-on",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "hair",
+    "color",
+    "dye",
+    "red"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for new-hair-colour, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   },
+   "adultsOnly": true
+  },
+  {
+   "id": "makeup-look",
+   "ready": true,
+   "order": 40,
+   "title": "Makeup Look",
+   "line": "Try a full look",
+   "group": "Try-on",
+   "kind": "image",
+   "credits": 40,
+   "search": [
+    "lipstick",
+    "beauty",
+    "make-up"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "seedream-5-5",
+      "tier": "standard",
+      "prompt": "Invented words for makeup-look, steps 1.",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   },
+   "adultsOnly": true
+  },
+  {
+   "id": "pet-and-me",
+   "ready": true,
+   "order": 10,
+   "title": "Pet and Me",
+   "line": "You and your pet in one portrait",
+   "group": "Together",
+   "kind": "image",
+   "credits": 45,
+   "search": [
+    "dog",
+    "puppy",
+    "cat",
+    "kitten",
+    "pet"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "first",
+     "label": "You",
+     "hint": "1 photo with a clear face",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "photo",
+     "key": "second",
+     "label": "Your pet",
+     "hint": "1 photo of one pet",
+     "subject": "pet"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for pet-and-me, steps 1.",
+      "images": [
+       "first",
+       "second"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "together-again",
+   "ready": true,
+   "order": 20,
+   "title": "Together Again",
+   "line": "Bring two people into one picture",
+   "group": "Together",
+   "kind": "image",
+   "credits": 45,
+   "search": [
+    "grandma",
+    "grandpa",
+    "grandmother",
+    "grandfather",
+    "mum",
+    "mom",
+    "dad",
+    "family",
+    "memory"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "first",
+     "label": "Person 1",
+     "hint": "One person, clear face",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "photo",
+     "key": "second",
+     "label": "Person 2",
+     "hint": "One person, clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for together-again, steps 1.",
+      "images": [
+       "first",
+       "second"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  },
+  {
+   "id": "wedding-portrait",
+   "ready": true,
+   "order": 30,
+   "title": "Wedding Portrait",
+   "line": "A portrait for two",
+   "group": "Together",
+   "kind": "image",
+   "credits": 45,
+   "search": [
+    "love",
+    "couple",
+    "marriage"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "first",
+     "label": "Person 1",
+     "hint": "One person, clear face",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "photo",
+     "key": "second",
+     "label": "Person 2",
+     "hint": "One person, clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for wedding-portrait, steps 1.",
+      "images": [
+       "first",
+       "second"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   },
+   "adultsOnly": true
+  },
+  {
+   "id": "family-portrait",
+   "ready": true,
+   "order": 40,
+   "title": "Family Portrait",
+   "line": "Two people in one family picture",
+   "group": "Together",
+   "kind": "image",
+   "credits": 45,
+   "search": [
+    "grandma",
+    "grandpa",
+    "grandmother",
+    "grandfather",
+    "mum",
+    "mom",
+    "dad"
+   ],
+   "form": [
+    {
+     "type": "photo",
+     "key": "first",
+     "label": "Person 1",
+     "hint": "One person, clear face",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "photo",
+     "key": "second",
+     "label": "Person 2",
+     "hint": "One person, clear face",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "steps": [
+     {
+      "model": "nano-banana-3",
+      "tier": "1k",
+      "prompt": "Invented words for family-portrait, steps 1.",
+      "images": [
+       "first",
+       "second"
+      ]
+     }
+    ],
+    "timeLimitSeconds": 180
+   }
+  }
+ ],
+ "models": [
+  {
+   "id": "muse-image-2",
+   "ready": true,
+   "order": 10,
+   "maxPhotos": 4,
+   "kind": "image",
+   "name": "Muse Image 2",
+   "line": "Fast drafts",
+   "provider": "fal",
+   "endpoint": "company/muse-image-2/with-photo",
+   "textEndpoint": "company/muse-image-2/from-words",
+   "photoField": "image_urls",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "aspect_ratio": "1:1"
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "aspect_ratio": "16:9"
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": true,
+   "tiers": [
+    {
+     "id": "edit",
+     "label": "Standard",
+     "costMicros": 10000,
+     "credits": 12,
+     "settings": {
+      "aspect_ratio": "9:16"
+     },
+     "sound": false
+    }
+   ]
+  },
+  {
+   "id": "seedream-5-5",
+   "ready": true,
+   "order": 20,
+   "maxPhotos": 4,
+   "kind": "image",
+   "name": "Seedream 5.5",
+   "line": "Keeps a face the same",
+   "provider": "fal",
+   "endpoint": "company/seedream-5-5/with-photo",
+   "textEndpoint": "company/seedream-5-5/from-words",
+   "photoField": "image_urls",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "image_size": {
+       "width": 1088,
+       "height": 1920
+      }
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "image_size": {
+       "width": 1440,
+       "height": 1440
+      }
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "image_size": {
+       "width": 1920,
+       "height": 1088
+      }
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": true,
+   "tiers": [
+    {
+     "id": "standard",
+     "label": "Standard",
+     "costMicros": 42000,
+     "credits": 40,
+     "settings": {
+      "image_size": {
+       "width": 1088,
+       "height": 1920
+      }
+     },
+     "sound": false
+    }
+   ]
+  },
+  {
+   "id": "nano-banana-3",
+   "ready": true,
+   "order": 30,
+   "maxPhotos": 4,
+   "kind": "image",
+   "name": "Nano Banana 3",
+   "line": "Best all-round choice",
+   "provider": "fal",
+   "endpoint": "company/nano-banana-3/with-photo",
+   "textEndpoint": "company/nano-banana-3/from-words",
+   "photoField": "image_urls",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "aspect_ratio": "1:1"
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "aspect_ratio": "16:9"
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": true,
+   "tiers": [
+    {
+     "id": "1k",
+     "label": "Standard",
+     "costMicros": 50000,
+     "credits": 45,
+     "settings": {
+      "aspect_ratio": "9:16",
+      "resolution": "1K"
+     },
+     "sound": false
+    }
+   ]
+  },
+  {
+   "id": "gpt-image-2-6",
+   "ready": true,
+   "order": 40,
+   "maxPhotos": 4,
+   "kind": "image",
+   "name": "GPT Image 2.6",
+   "line": "Text, logos and posters",
+   "provider": "fal",
+   "endpoint": "company/gpt-image-2-6/with-photo",
+   "textEndpoint": "company/gpt-image-2-6/from-words",
+   "photoField": "image_urls",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "image_size": {
+       "width": 1088,
+       "height": 1920
+      }
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "image_size": {
+       "width": 1440,
+       "height": 1440
+      }
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "image_size": {
+       "width": 1920,
+       "height": 1088
+      }
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": true,
+   "tiers": [
+    {
+     "id": "standard",
+     "label": "Standard",
+     "costMicros": 50000,
+     "credits": 45,
+     "settings": {
+      "image_size": {
+       "width": 1088,
+       "height": 1920
+      },
+      "quality": "medium"
+     },
+     "sound": false
+    }
+   ]
+  },
+  {
+   "id": "h3-max-turbo",
+   "ready": true,
+   "order": 50,
+   "maxPhotos": 1,
+   "kind": "video",
+   "name": "H3 Max Turbo",
+   "line": "Standard video, with sound",
+   "provider": "fal",
+   "endpoint": "company/h3-max-turbo/with-photo",
+   "textEndpoint": "company/h3-max-turbo/from-words",
+   "photoField": "image_url",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "aspect_ratio": "1:1"
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "aspect_ratio": "16:9"
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": false,
+   "endField": "end_image_url",
+   "tiers": [
+    {
+     "id": "480p",
+     "label": "Small",
+     "costMicros": 145000,
+     "credits": 140,
+     "settings": {
+      "duration": 5,
+      "prompt_expansion_mode": "disabled",
+      "generate_audio": true,
+      "enable_safety_checker": true,
+      "resolution": "480P"
+     },
+     "seconds": 5,
+     "sound": true
+    },
+    {
+     "id": "768p",
+     "label": "Standard",
+     "costMicros": 230000,
+     "credits": 200,
+     "settings": {
+      "duration": 5,
+      "prompt_expansion_mode": "disabled",
+      "generate_audio": true,
+      "enable_safety_checker": true,
+      "resolution": "768P"
+     },
+     "seconds": 5,
+     "sound": true
+    }
+   ]
+  },
+  {
+   "id": "veo-3-1-lite",
+   "ready": true,
+   "order": 60,
+   "maxPhotos": 1,
+   "kind": "video",
+   "name": "Veo 3.1 Lite",
+   "line": "Google's video model",
+   "provider": "fal",
+   "endpoint": "company/veo-3-1-lite/with-photo",
+   "textEndpoint": "company/veo-3-1-lite/from-words",
+   "photoField": "image_url",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "aspect_ratio": "16:9"
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": false,
+   "tiers": [
+    {
+     "id": "720p",
+     "label": "Standard",
+     "costMicros": 300000,
+     "credits": 255,
+     "settings": {
+      "resolution": "720p",
+      "duration": "6s",
+      "generate_audio": true
+     },
+     "seconds": 6,
+     "sound": true
+    }
+   ]
+  },
+  {
+   "id": "pixverse-v7",
+   "ready": true,
+   "order": 70,
+   "maxPhotos": 1,
+   "kind": "video",
+   "name": "PixVerse V7",
+   "line": "Better quality",
+   "provider": "fal",
+   "endpoint": "company/pixverse-v7/with-photo",
+   "textEndpoint": "company/pixverse-v7/from-words",
+   "photoField": "image_url",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "aspect_ratio": "1:1"
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "aspect_ratio": "16:9"
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": false,
+   "tiers": [
+    {
+     "id": "720p",
+     "label": "Standard",
+     "costMicros": 360000,
+     "credits": 300,
+     "settings": {
+      "resolution": "720p",
+      "duration": 5,
+      "generate_audio_switch": true
+     },
+     "seconds": 5,
+     "sound": true
+    }
+   ]
+  },
+  {
+   "id": "muse-video-2",
+   "ready": true,
+   "order": 80,
+   "maxPhotos": 1,
+   "kind": "video",
+   "name": "Muse Video 2",
+   "line": "Great quality, with sound",
+   "provider": "fal",
+   "endpoint": "company/muse-video-2/with-photo",
+   "textEndpoint": "company/muse-video-2/from-words",
+   "photoField": "image_url",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "aspect_ratio": "1:1"
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "aspect_ratio": "16:9"
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": true,
+   "tiers": [
+    {
+     "id": "720p",
+     "label": "Standard",
+     "costMicros": 400000,
+     "credits": 340,
+     "settings": {
+      "resolution": "720p",
+      "duration": 5
+     },
+     "seconds": 5,
+     "sound": true
+    }
+   ]
+  },
+  {
+   "id": "kling-4-flash",
+   "ready": true,
+   "order": 90,
+   "maxPhotos": 1,
+   "kind": "video",
+   "name": "Kling 4.0 Flash",
+   "line": "Smooth movement",
+   "provider": "fal",
+   "endpoint": "company/kling-4-flash/with-photo",
+   "textEndpoint": "company/kling-4-flash/from-words",
+   "photoField": "start_image_url",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "aspect_ratio": "1:1"
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "aspect_ratio": "16:9"
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": false,
+   "tiers": [
+    {
+     "id": "720p",
+     "label": "Standard",
+     "costMicros": 470000,
+     "credits": 390,
+     "settings": {
+      "resolution": "720p",
+      "duration": 5
+     },
+     "seconds": 5,
+     "sound": false
+    }
+   ]
+  },
+  {
+   "id": "seedance-2-6-flash",
+   "ready": true,
+   "order": 100,
+   "kind": "video",
+   "name": "Seedance 2.6 Flash",
+   "line": "From words only",
+   "provider": "fal",
+   "textEndpoint": "company/seedance-2-6-flash/from-words",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "aspect_ratio": "1:1"
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "aspect_ratio": "16:9"
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": false,
+   "tiers": [
+    {
+     "id": "720p",
+     "label": "Standard",
+     "costMicros": 510000,
+     "credits": 420,
+     "settings": {
+      "resolution": "720p",
+      "duration": "5"
+     },
+     "seconds": 5,
+     "sound": false
+    }
+   ]
+  },
+  {
+   "id": "kling-4-5",
+   "ready": true,
+   "order": 110,
+   "maxPhotos": 1,
+   "kind": "video",
+   "name": "Kling 4.5",
+   "line": "Highest quality, 1080p",
+   "provider": "fal",
+   "endpoint": "company/kling-4-5/with-photo",
+   "textEndpoint": "company/kling-4-5/from-words",
+   "photoField": "start_image_url",
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    },
+    {
+     "id": "square",
+     "label": "Square",
+     "settings": {
+      "aspect_ratio": "1:1"
+     }
+    },
+    {
+     "id": "wide",
+     "label": "Wide",
+     "settings": {
+      "aspect_ratio": "16:9"
+     }
+    }
+   ],
+   "shown": true,
+   "shapeWithPhoto": false,
+   "endField": "end_image_url",
+   "tiers": [
+    {
+     "id": "1080p",
+     "label": "Best",
+     "costMicros": 1230000,
+     "credits": 980,
+     "settings": {
+      "resolution": "1080p",
+      "duration": 5
+     },
+     "seconds": 5,
+     "sound": false
+    }
+   ]
+  },
+  {
+   "id": "dreamactor-2",
+   "ready": true,
+   "order": 200,
+   "maxPhotos": 1,
+   "kind": "video",
+   "name": "DreamActor 2.0",
+   "line": "Copies a dance",
+   "provider": "fal",
+   "endpoint": "company/dreamactor-2/with-photo",
+   "photoField": "image_url",
+   "shapes": [],
+   "shown": false,
+   "shapeWithPhoto": false,
+   "clipField": "video_url",
+   "tiers": [
+    {
+     "id": "standard",
+     "label": "Standard",
+     "costMicros": 300000,
+     "settings": {
+      "trim_first_second": true,
+      "enable_safety_checker": true
+     },
+     "sound": false
+    }
+   ]
+  },
+  {
+   "id": "seedvr-2",
+   "ready": true,
+   "order": 210,
+   "maxPhotos": 1,
+   "kind": "image",
+   "name": "SeedVR2",
+   "line": "Sharpens without redrawing",
+   "provider": "fal",
+   "endpoint": "company/seedvr-2/with-photo",
+   "photoField": "image_url",
+   "shapes": [],
+   "shown": false,
+   "shapeWithPhoto": false,
+   "tiers": [
+    {
+     "id": "2x",
+     "label": "Standard",
+     "costMicros": 10000,
+     "settings": {
+      "upscale_mode": "factor",
+      "upscale_factor": 2
+     },
+     "sound": false
+    }
+   ]
+  }
+ ]
+}

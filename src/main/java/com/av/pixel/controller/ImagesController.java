@@ -59,13 +59,13 @@ public class ImagesController {
     }
 
     @PostMapping("")
-    @Authenticated
+    @Authenticated(guests = false)
     public ResponseEntity<Response<GenerationsDTO>> generate (UserDTO userDTO, @RequestBody GenerateRequest generateRequest) {
         return response(imagesService.generate(userDTO, generateRequest,null), HttpStatus.CREATED);
     }
 
     @PostMapping(value = "/generate/v2")
-    @Authenticated
+    @Authenticated(guests = false)
     public ResponseEntity<Response<GenerationsDTO>> generate(
             UserDTO userDTO,
             @RequestParam(value = "body") String generateRequest,
@@ -93,7 +93,7 @@ public class ImagesController {
     }
 
     @PostMapping(value = "/generate/goenhance")
-    @Authenticated
+    @Authenticated(guests = false)
     public ResponseEntity<Response<GenerationsDTO>> generateVideoEffect(
             UserDTO userDTO,
             @RequestParam(value = "body") String request,
@@ -106,13 +106,15 @@ public class ImagesController {
         return response(imagesService.generateVideoEffect(userDTO, videoEffectRequest, file), HttpStatus.CREATED);
     }
 
-    @Authenticated
+    /** Changes the numbers of somebody else and writes to that person, so not for guests, who cost nothing to make. */
+    @Authenticated(guests = false)
     @PutMapping("/action")
     public ResponseEntity<Response<String>> performAction (UserDTO userDTO, @RequestBody ImageActionRequest imageActionRequest) {
         return response(imagesService.performAction(userDTO, imageActionRequest), HttpStatus.OK);
     }
 
-    @Authenticated
+    /** The public list is sorted by views, so guests do not count. */
+    @Authenticated(guests = false)
     @PutMapping("/view")
     public ResponseEntity<Response<String>> addView (UserDTO userDTO, @RequestBody ImageActionRequest imageActionRequest) {
         return response(imagesService.addView(userDTO, imageActionRequest), HttpStatus.OK);

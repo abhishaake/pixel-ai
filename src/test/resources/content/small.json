@@ -1,0 +1,362 @@
+{
+ "effects": [
+  {
+   "id": "one",
+   "ready": true,
+   "order": 1,
+   "title": "One",
+   "line": "A line",
+   "group": "A",
+   "kind": "image",
+   "credits": 45,
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "choice",
+     "key": "style",
+     "label": "Style",
+     "options": [
+      {
+       "id": "oil",
+       "label": "Oil"
+      },
+      {
+       "id": "ink",
+       "label": "Ink"
+      }
+     ]
+    }
+   ],
+   "recipe": {
+    "timeLimitSeconds": 120,
+    "steps": [
+     {
+      "model": "painter",
+      "tier": "normal",
+      "prompt": "SECRET-PROMPT paint {{style}}",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "texts": {
+     "style": {
+      "oil": "in oil",
+      "ink": "in ink"
+     }
+    }
+   }
+  },
+  {
+   "id": "two",
+   "ready": true,
+   "order": 1,
+   "title": "Two",
+   "line": "A line",
+   "group": "A",
+   "kind": "image",
+   "credits": 45,
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "timeLimitSeconds": 120,
+    "steps": [
+     {
+      "model": "painter",
+      "tier": "normal",
+      "prompt": "SECRET-PROMPT",
+      "images": [
+       "photo"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "three",
+   "ready": true,
+   "order": 1,
+   "title": "Three",
+   "line": "A line",
+   "group": "B",
+   "kind": "image",
+   "credits": 45,
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "subject": "person",
+     "frame": "face"
+    }
+   ],
+   "recipe": {
+    "timeLimitSeconds": 120,
+    "steps": [
+     {
+      "model": "painter",
+      "tier": "normal",
+      "prompt": "SECRET-PROMPT",
+      "images": [
+       "photo"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "four",
+   "ready": true,
+   "order": 1,
+   "title": "Four",
+   "line": "A line",
+   "group": "B",
+   "kind": "video",
+   "credits": 200,
+   "form": [
+    {
+     "type": "photo",
+     "key": "photo",
+     "label": "Your photo",
+     "subject": "person",
+     "frame": "face"
+    },
+    {
+     "type": "quality",
+     "key": "size",
+     "label": "Quality",
+     "options": [
+      {
+       "id": "small",
+       "label": "Small",
+       "credits": 140
+      },
+      {
+       "id": "standard",
+       "label": "Standard",
+       "credits": 200
+      }
+     ]
+    }
+   ],
+   "recipe": {
+    "timeLimitSeconds": 300,
+    "steps": [
+     {
+      "model": "mover",
+      "tier": "big",
+      "prompt": "SECRET-PROMPT",
+      "images": [
+       "photo"
+      ]
+     }
+    ],
+    "variants": [
+     {
+      "key": "size",
+      "option": "small",
+      "step": 1,
+      "tier": "small"
+     }
+    ]
+   },
+   "seconds": 5,
+   "sound": "sound"
+  }
+ ],
+ "models": [
+  {
+   "id": "painter",
+   "name": "Painter",
+   "line": "A model",
+   "provider": "fal",
+   "endpoint": "secret-supplier/painter",
+   "textEndpoint": "secret-supplier/words/painter",
+   "photoField": "image_urls",
+   "kind": "image",
+   "shown": true,
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    }
+   ],
+   "tiers": [
+    {
+     "id": "normal",
+     "label": "Standard",
+     "costMicros": 50000,
+     "credits": 45
+    }
+   ],
+   "ready": true
+  },
+  {
+   "id": "mover",
+   "name": "Mover",
+   "line": "A model",
+   "provider": "fal",
+   "endpoint": "secret-supplier/mover",
+   "textEndpoint": "secret-supplier/words/mover",
+   "photoField": "image_urls",
+   "kind": "video",
+   "shown": true,
+   "shapes": [
+    {
+     "id": "tall",
+     "label": "Tall",
+     "settings": {
+      "aspect_ratio": "9:16"
+     }
+    }
+   ],
+   "tiers": [
+    {
+     "id": "small",
+     "label": "Small",
+     "costMicros": 145000,
+     "credits": 140,
+     "seconds": 5
+    },
+    {
+     "id": "big",
+     "label": "Standard",
+     "costMicros": 230000,
+     "credits": 200,
+     "seconds": 5
+    }
+   ],
+   "ready": true
+  }
+ ],
+ "home": {
+  "groups": [
+   "A",
+   "B"
+  ],
+  "sections": [
+   {
+    "id": "hero",
+    "type": "hero",
+    "data": {
+     "items": [
+      "one",
+      "four"
+     ]
+    }
+   },
+   {
+    "id": "groups",
+    "type": "chips"
+   },
+   {
+    "id": "row-1",
+    "type": "row",
+    "data": {
+     "title": "row-1",
+     "card": "normal",
+     "items": [
+      "one",
+      "two"
+     ]
+    }
+   },
+   {
+    "id": "row-2",
+    "type": "row",
+    "data": {
+     "title": "row-2",
+     "card": "normal",
+     "items": [
+      "three",
+      "four"
+     ]
+    }
+   },
+   {
+    "id": "row-3",
+    "type": "row",
+    "data": {
+     "title": "row-3",
+     "card": "normal",
+     "items": [
+      "two",
+      "three"
+     ]
+    }
+   }
+  ]
+ },
+ "store": {
+  "title": "Get credits",
+  "packs": [
+   {
+    "productId": "p1",
+    "credits": 140,
+    "usdCents": 99
+   },
+   {
+    "productId": "p2",
+    "credits": 5200,
+    "usdCents": 2999
+   }
+  ],
+  "links": {
+   "terms": "https://example.com/terms",
+   "privacy": "https://example.com/privacy",
+   "help": "https://example.com/help",
+   "rules": "https://example.com/rules",
+   "companies": "https://example.com/companies"
+  },
+  "ads": {
+   "home": true,
+   "afterResult": false
+  }
+ },
+ "campaigns": [
+  {
+   "id": "party",
+   "ready": false,
+   "name": "Party",
+   "from": "2027-02-07T00:00",
+   "to": "2027-02-15T00:00",
+   "after": "hero",
+   "look": {
+    "background": "#2a0a1c",
+    "accent": "#ff7a9a",
+    "second": "#ffd3a8",
+    "animation": "hearts"
+   },
+   "sections": [
+    {
+     "id": "party-row",
+     "type": "row",
+     "data": {
+      "title": "party-row",
+      "card": "normal",
+      "items": [
+       "one",
+       "four"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

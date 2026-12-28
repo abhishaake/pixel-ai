@@ -6,9 +6,7 @@ import com.av.pixel.dto.UserDTO;
 import com.av.pixel.dto.UserTokenDTO;
 import com.av.pixel.helper.DateUtil;
 import com.av.pixel.request.SignInRequest;
-import com.av.pixel.request.SignUpRequest;
 import com.av.pixel.response.SignInResponse;
-import com.av.pixel.response.SignUpResponse;
 
 import java.util.Date;
 import java.util.Objects;
@@ -67,20 +65,6 @@ public class UserMap {
                 .setImageUrl(signInRequest.getImageUrl());
     }
 
-    public static UserDTO toUserDTO (SignUpRequest signUpRequest) {
-        if (Objects.isNull(signUpRequest)) {
-            return null;
-        }
-        return new UserDTO()
-                .setFirstName(signUpRequest.getFirstName())
-                .setLastName(signUpRequest.getLastName())
-                .setPhone(signUpRequest.getPhone())
-                .setEmail(signUpRequest.getEmail())
-                .setPassword(signUpRequest.getPassword())
-                .setCode(signUpRequest.getCode())
-                .setImageUrl(signUpRequest.getImageUrl());
-    }
-
     public static SignInResponse toResponse (UserDTO userDTO, UserCreditDTO userCreditDTO, UserTokenDTO userTokenDTO) {
         return new SignInResponse()
                 .setUser(userDTO)
@@ -88,36 +72,4 @@ public class UserMap {
                 .setUserCredit(userCreditDTO);
     }
 
-    public static SignUpRequest toSignUpRequest (SignInRequest signInRequest) {
-        if (Objects.isNull(signInRequest)) {
-            return null;
-        }
-        return new SignUpRequest()
-                .setFirstName(signInRequest.getFirstName())
-                .setLastName(signInRequest.getLastName())
-                .setPhone(signInRequest.getPhone())
-                .setEmail(signInRequest.getEmail())
-                .setPassword(signInRequest.getPassword())
-                .setCode(signInRequest.getCode())
-                .setAuthToken(signInRequest.getAuthToken())
-                .setImageUrl(signInRequest.getImageUrl());
-
-    }
-
-    public static SignUpResponse toSignUpResponse (UserDTO userDTO, UserCreditDTO userCreditDTO, UserTokenDTO userTokenDTO) {
-        return new SignUpResponse()
-                .setUser(userDTO)
-                .setUserToken(userTokenDTO)
-                .setUserCredit(userCreditDTO);
-    }
-
-    public static SignInResponse toSignInResponse (SignUpResponse signUpResponse) {
-        if (Objects.isNull(signUpResponse)) {
-            return null;
-        }
-        return new SignInResponse()
-                .setUser(signUpResponse.getUser())
-                .setUserToken(signUpResponse.getUserToken())
-                .setUserCredit(signUpResponse.getUserCredit());
-    }
 }

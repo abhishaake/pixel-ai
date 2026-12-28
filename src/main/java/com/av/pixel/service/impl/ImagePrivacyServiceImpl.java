@@ -127,6 +127,8 @@ public class ImagePrivacyServiceImpl implements ImagePrivacyService {
                 throw new Error(HttpStatus.PAYMENT_REQUIRED, "Not enough credits");
             }
 
+            Boolean privateBefore = generation.getPrivateImage();
+            Boolean unlockedBefore = generation.getPrivacyUnlocked();
             generation.setPrivateImage(true);
             generation.setPrivacyUnlocked(true);
             mongoTemplate.save(generation);
@@ -137,6 +139,12 @@ public class ImagePrivacyServiceImpl implements ImagePrivacyService {
             try {
                 updated = userCreditService.debitUserCredit(userCode, cost, OrderTypeEnum.PRIVACY_UNLOCK,
                         "SERVER", generation.getId().toString());
+            } catch (Error e) {
+                // Something else spent or set aside the credits since we looked, so this was not paid.
+                generation.setPrivateImage(privateBefore);
+                generation.setPrivacyUnlocked(unlockedBefore);
+                mongoTemplate.save(generation);
+                throw e;
             } catch (Exception e) {
                 log.error("privacy unlock debit failed after save, userCode : {} , generationId : {} , cost : {}",
                         userCode, generation.getId(), cost, e);

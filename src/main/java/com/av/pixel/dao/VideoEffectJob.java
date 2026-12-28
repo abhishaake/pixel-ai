@@ -20,4 +20,10 @@ public class VideoEffectJob extends BaseEntity {
     String referenceImageUrl;
     Boolean privateImage;
     VideoEffectJobStatusEnum status;
+
+    /** Credits set aside for it. Empty on jobs from before 8.0, which pay at the end. */
+    String hold;
+
+    /** What was made, once it is COMPLETED */
+    String generationId;
 }

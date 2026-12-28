@@ -8,8 +8,10 @@ import lombok.experimental.Accessors;
 public class UserTokenDTO {
 
     String userCode;
-    String authToken;
+
     String accessToken;
+
     Long validity;
+
     boolean expired;
 }

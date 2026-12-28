@@ -15,7 +15,7 @@ public interface TransactionRepository extends BaseRepository<Transactions, Stri
 
     List<Transactions> findAllByUserCodeAndOrderIdAndDeletedFalse(String userCode, String orderId);
 
-    Transactions findByOrderIdAndDeletedFalse(String orderId);
+    List<Transactions> findAllByOrderIdAndStatusAndDeletedFalse(String orderId, OrderStatusEnum status);
 
     Page<Transactions> findAllByDeletedFalseAndOrderTypeAndStatusIn(OrderTypeEnum orderType, List<OrderStatusEnum> orderStatusList, Pageable pageable);
 }

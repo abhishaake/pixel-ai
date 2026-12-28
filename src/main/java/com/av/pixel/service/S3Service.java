@@ -18,6 +18,9 @@ public interface S3Service {
 
     List<String> listFiles();
 
+    /** All of them, however many. */
+    List<String> listFiles(String prefix);
+
     HttpResponse<byte[]> downloadImage (String imageUrl);
 
     String uploadToS3 (byte[] imageByte, String fileName);

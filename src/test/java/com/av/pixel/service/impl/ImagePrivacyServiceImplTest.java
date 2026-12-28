@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -158,6 +159,21 @@ class ImagePrivacyServiceImplTest {
 
         verify(userCreditService, never()).debitUserCredit(anyString(), anyInt(), any(), anyString(), anyString());
         verify(mongoTemplate, never()).save(any(Generations.class));
+    }
+
+    @Test
+    void creditsThatWereSpentMeanwhileUnlockNothing() {
+        Generations g = stored(OWNER, false, null);
+        when(userCreditService.debitUserCredit(anyString(), anyInt(), any(), anyString(), anyString()))
+                .thenThrow(new Error(HttpStatus.PAYMENT_REQUIRED, "Not enough credits"));
+
+        assertThatThrownBy(() -> service.updateImagePrivacy(owner(), request(true)))
+                .isInstanceOf(Error.class)
+                .satisfies(e -> assertThat(((Error) e).getHttpStatus()).isEqualTo(HttpStatus.PAYMENT_REQUIRED));
+
+        assertThat(g.getPrivateImage()).isFalse();
+        assertThat(g.getPrivacyUnlocked()).isNull();
+        verify(mongoTemplate, times(2)).save(g);
     }
 
     @Test

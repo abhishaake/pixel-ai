@@ -18,17 +18,16 @@ import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
 import java.net.URI;
-import java.net.URL;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 @Service
@@ -36,8 +35,14 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class S3ServiceImpl implements S3Service {
 
+    /** HTTP/1.1: one file per connection, so one that hangs does not stop the next */
+    private static final HttpClient DOWNLOADS = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            .followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
+
     final S3Client s3Client;
 
+    /** Long, because it is also for videos */
+    Duration downloadLimit = Duration.ofMinutes(3);
 
     @Value("${aws.s3.bucket}")
     private String bucketName;
@@ -50,27 +55,21 @@ public class S3ServiceImpl implements S3Service {
     }
 
     public HttpResponse<byte[]> downloadImage (String imageUrl) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(imageUrl)).GET().build();
+        // The timeout of HttpRequest ends with the headers, so a slow body could take forever. This one covers all.
+        CompletableFuture<HttpResponse<byte[]>> call = DOWNLOADS.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
-            HttpClient client = HttpClient.newBuilder()
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .build();
-
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(imageUrl))
-                    .GET()
-                    .build();
-
-            HttpResponse<byte[]> response = client.send(
-                    request,
-                    HttpResponse.BodyHandlers.ofByteArray()
-            );
-
+            HttpResponse<byte[]> response = call.get(downloadLimit.toMillis(), TimeUnit.MILLISECONDS);
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 return response;
             } else {
                 throw new RuntimeException("Failed to download image, status code: " + response.statusCode());
             }
-        } catch (IOException | InterruptedException e) {
+        } catch (ExecutionException | TimeoutException | InterruptedException e) {
+            call.cancel(true);
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             throw new RuntimeException("Failed to download image", e);
         }
     }
@@ -85,31 +84,8 @@ public class S3ServiceImpl implements S3Service {
     }
 
     public String downloadImageAndUploadToS3(String imageUrl, String fileName) {
-        try {
-            HttpClient client = HttpClient.newBuilder()
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .build();
-
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(imageUrl))
-                    .GET()
-                    .build();
-
-            HttpResponse<byte[]> response = client.send(
-                    request,
-                    HttpResponse.BodyHandlers.ofByteArray()
-            );
-
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                byte[] fileContent = response.body();
-                fileName = getImageExtension(fileName, response);
-                return uploadFile(fileName, fileContent);
-            } else {
-                throw new RuntimeException("Failed to download image, status code: " + response.statusCode());
-            }
-        } catch (IOException | InterruptedException e) {
-            throw new RuntimeException("Failed to download and upload image", e);
-        }
+        HttpResponse<byte[]> response = downloadImage(imageUrl);
+        return uploadFile(getImageExtension(fileName, response), response.body());
     }
 
     public String getImageExtensionName (HttpResponse<byte[]> response) {
@@ -204,5 +180,11 @@ public class S3ServiceImpl implements S3Service {
         } catch (S3Exception e) {
             throw new RuntimeException("Failed to list files from S3", e);
         }
+    }
+
+    public List<String> listFiles(String prefix) {
+        return s3Client.listObjectsV2Paginator(request -> request.bucket(bucketName).prefix(prefix)).contents().stream()
+                .map(S3Object::key)
+                .toList();
     }
 }

@@ -14,6 +14,10 @@ public interface UserRepository extends BaseRepository<User, String> {
 
     User findByEmailAndDeletedFalse(String email);
 
+    User findFirstByAppleSubjectAndDeletedFalse(String appleSubject);
+
+    User findFirstByGoogleSubjectAndDeletedFalse(String googleSubject);
+
     User findByCodeAndDeletedFalse(String code);
 
     List<User> findAllByCodeInAndDeletedFalse(List<String> codes);

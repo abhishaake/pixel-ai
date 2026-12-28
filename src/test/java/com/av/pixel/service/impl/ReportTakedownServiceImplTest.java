@@ -2,6 +2,7 @@ package com.av.pixel.service.impl;
 
 import com.av.pixel.dao.Generations;
 import com.av.pixel.dao.ImageFlag;
+import com.av.pixel.dao.User;
 import com.av.pixel.repository.ImageFlagRepository;
 import com.av.pixel.request.ImageReportRequest;
 import com.av.pixel.service.SesEmailService;
@@ -115,6 +116,16 @@ class ReportTakedownServiceImplTest {
     void anonymousReportsDoNotCount() {
         storedReporters(null, null, null, "P1", "P2");
         service.report(null, requestFor(genId));
+        verifyNotHidden();
+    }
+
+    /** The database is asked in ReportTakedownMongoTest. */
+    @Test
+    void guestsDoNotCount() {
+        when(mongoTemplate.count(any(Query.class), eq(User.class))).thenReturn(1L);
+        storedReporters("P1", "P2", "G1");
+        service.report("G1", requestFor(genId));
+        verify(imageFlagRepository).save(any(ImageFlag.class));
         verifyNotHidden();
     }
 
