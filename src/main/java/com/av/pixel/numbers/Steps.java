@@ -42,7 +42,10 @@ public class Steps {
     /** What gets in the way */
     static final List<String> BLOCKERS = List.of("ok_no", "photo_bad", "words_bad", "wall", "not_now", "failed", "no_prices",
             "buy_cancelled", "buy_waiting", "buy_failed");
+    /** What phones may send */
     static final Set<String> NAMES = Stream.of(RESULT, PAY, BLOCKERS).flatMap(List::stream).collect(Collectors.toUnmodifiableSet());
+    /** About special offers. Only the server counts these, so no phone may send them */
+    public static final String OFFER_GIVEN = "offer_given", OFFER_SEEN = "offer_seen", OFFER_BOUGHT = "offer_bought", OFFER_NORMAL = "offer_normal";
 
     /** By the day on which a phone was first here */
     static final String FIRST = "first";
@@ -63,7 +66,7 @@ public class Steps {
         this(mongoTemplate, limit, Clock.systemUTC());
     }
 
-    Steps (MongoTemplate mongoTemplate, int limit, Clock clock) {
+    public Steps (MongoTemplate mongoTemplate, int limit, Clock clock) {
         this.mongoTemplate = mongoTemplate;
         this.counts = new HourCounts(mongoTemplate, clock);
         this.limit = limit;
@@ -94,6 +97,11 @@ public class Steps {
             }
         }
         sums.forEach(this::add);
+    }
+
+    /** For what only the server knows. Once more on the day of today. */
+    public void count (String name) {
+        add(new Sum(DAY, LocalDate.now(clock), name));
     }
 
     /** Each sum only once, also when a day was sent twice. */

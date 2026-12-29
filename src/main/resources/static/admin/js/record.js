@@ -8,7 +8,7 @@ const ACTIONS = {
   focus: 'Moved the focus of a picture', 'remove media': 'Took a file off', 'put drafts back': 'Put the old drafts back', 'take approval back': 'Took an approval back', 'note done': 'Finished a note',
   'test effect': 'Tested an effect', 'reject test': 'Marked a test as not good', 'add test photo': 'Added a test photo', 'remove test photo': 'Removed a test photo',
   'save suggestion': 'Saved a suggestion', 'test suggestion': 'Sent a suggestion as a test', 'start suggestion': 'Started a suggestion', 'stop suggestion': 'Stopped a suggestion',
-  'delete suggestion': 'Deleted a suggestion', 'switch features': 'Turned notifications or gifts on or off', 'change messages': 'Changed the texts of notifications',
+  'delete suggestion': 'Deleted a suggestion', 'switch features': 'Turned notifications or gifts on or off', 'change messages': 'Changed the texts of notifications', 'change offer': 'Changed the special offer', 'send offer messages': 'Sent messages about a lower price',
   'set admin password': 'Set a new password for this page', 'unlock admin page': 'Opened the sign-in', 'admin page locked': 'Three wrong tries locked the sign-in',
   'stop user': 'Stopped a person', 'allow user': 'Allowed a person again'
 }

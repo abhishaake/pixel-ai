@@ -1,5 +1,5 @@
 // Where phones are lost on the way to the first result and to the first payment. Only sums, never who.
-import { badge, card, el, empty, table } from './ui.js'
+import { badge, card, el, empty, notice, table } from './ui.js'
 import { bar, day, many, openTimes } from './numbers.js'
 
 const RESULT = {
@@ -14,14 +14,15 @@ const OK = ['ok_shown', 'ok_yes']
 
 export const open = root => openTimes(root, { title: 'Funnel', path: '/funnel', cards })
 
-function cards ({ from, to, okIsOff, result, pay, blockers }) {
+function cards ({ from, to, okIsOff, result, pay, offer, blockers }) {
   return [
     el('div', {}, from && to ? el('p', { class: 'strong' }, `${day(from)} to ${day(to)}`) : null,
       el('p', { class: 'muted' }, 'Phones that opened 8.0 for the first time in these days, and how far each of them ever came. Days in UTC.'),
       el('p', { class: 'small muted' }, 'The phones of today are not finished yet. Phones with our own test builds count too, and somebody who installs the app again counts again.')),
     wayCard('The way to the first result', RESULT, result || [], okIsOff),
     wayCard('The way to the first payment', PAY, pay || [], false),
-    blockersCard(blockers || [])]
+    offerCard(offer),
+    blockersCard(blockers || [])].filter(Boolean)
 }
 
 /** How many were lost since the step before. A step that is switched off is no step: lost is null, and the next one looks at the one before it. */
@@ -52,6 +53,17 @@ function wayCard (title, words, steps, okIsOff) {
     return [name, el('span', { class: 'strong' }, many(one.phones)), percent(one.phones, all), one === largest ? el('span', {}, `${lost} `, badge('Largest loss', 'bad')) : lost, bar(one.phones / all)]
   })), !okIsOff && phones('started') > phones('ok_yes')
     ? el('p', { class: 'small muted' }, 'More phones started than agreed. They had agreed before, or the OK sheet was switched off for a time. So the losses at the OK sheet look larger than they are.') : null)
+}
+
+/** Null while it was never used, and with a server that does not know it yet. */
+function offerCard (offer) {
+  const { on, given = 0, seen = 0, bought = 0, normal = 0 } = offer || {}
+  if (!on && !(given || seen || bought || normal)) return null
+  const row = (name, times) => [name, el('span', { class: 'strong' }, many(times)), given ? percent(times, given) : '']
+  return card('Special offer',
+    given >= 10 && seen < given / 2 ? notice('warn', 'Many offers were not seen. Perhaps the App Store does not sell the offer packs, or their price is not lower.') : null,
+    table(['', 'Times', 'Of those given'], [['Offers given', el('span', { class: 'strong' }, many(given)), ''], row('Seen in the app', seen), row('Bought', bought), row('Bought the normal pack while the offer was there', normal)]),
+    el('p', { class: 'small muted' }, 'Each offer counts once, on the day it happened, in UTC. An offer can be given on one day and bought on the next.'))
 }
 
 const blockersCard = blockers => card('What got in the way', el('p', { class: 'muted' }, 'Counted once for each phone and day, for all phones and not only for new ones.'),

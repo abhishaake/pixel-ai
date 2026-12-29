@@ -743,7 +743,7 @@ class JobServiceMongoTest {
     @Test
     void theControllerAddsTheCredits () {
         MeView me = mock(MeView.class);
-        when(me.of(Bench.USER)).then(call -> new Me(bench.wallet.balance(Bench.USER).credits(), 0, 0, "unpaid", 1, null, true, "store-id", null));
+        when(me.of(Bench.USER)).then(call -> new Me(bench.wallet.balance(Bench.USER).credits(), 0, 0, "unpaid", 1, null, true, "store-id", null, null));
         JobController controller = new JobController(service, me, server.notices.activities);
         UserDTO user = new UserDTO();
         user.setCode(Bench.USER);

@@ -475,16 +475,16 @@ class NoticesMongoTest {
     @Test
     void thePhoneOfThisSession () {
         String session = bench.session("A1");
-        assertEquals(new View(true, false, false, null, "A1"), server.devices.read("A1", session));
+        assertEquals(new View(true, false, false, false, null, "A1"), server.devices.read("A1", session));
         long planned = bench.clock.millis() + 1000;
-        assertEquals(new View(true, true, true, null, "A1"), server.devices.save("A1", session, wants("phone").setIdeas(true).setPlanned(planned)));
-        assertEquals(new View(true, true, true, null, "A1"), server.devices.read("A1", session));
+        assertEquals(new View(true, true, true, false, null, "A1"), server.devices.save("A1", session, wants("phone").setIdeas(true).setPlanned(planned)));
+        assertEquals(new View(true, true, true, false, null, "A1"), server.devices.read("A1", session));
         Device phone = bench.mongo.findById(phone("phone"), Device.class);
         assertEquals("Asia/Kolkata en 8.0.0 " + planned, phone.getZone() + " " + phone.getLang() + " " + phone.getVersion() + " " + phone.getPlanned().getTime());
 
         Instant next = bench.clock.instant().plus(Duration.ofDays(3));
         bench.mongo.insert(new IdeaPerson().setId("A1").setUserCode("A1").setNext(Date.from(next)));
-        assertEquals(new View(true, true, false, next.toEpochMilli(), "A1"), server.devices.save("A1", session, wants("phone").setZone("Mars/Base").setVersion("<b>")));
+        assertEquals(new View(true, true, false, false, next.toEpochMilli(), "A1"), server.devices.save("A1", session, wants("phone").setZone("Mars/Base").setVersion("<b>")));
         phone = bench.mongo.findById(phone("phone"), Device.class);
         assertTrue(phone.getZone() == null && phone.getVersion() == null && phone.getPlanned() == null && phone.getIdeas() == null);
         bench.clock.move(Duration.ofDays(3));

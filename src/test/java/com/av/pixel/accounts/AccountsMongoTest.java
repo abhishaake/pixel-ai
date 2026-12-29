@@ -8,6 +8,7 @@ import com.av.pixel.content.ContentState;
 import com.av.pixel.controller.v2.AdminController;
 import com.av.pixel.controller.v2.CreditAdminController;
 import com.av.pixel.controller.v2.MeController;
+import com.av.pixel.controller.v2.PurchaseController;
 import com.av.pixel.controller.v2.SessionController;
 import com.av.pixel.credits.Gifts;
 import com.av.pixel.credits.MoneyBench;
@@ -21,6 +22,9 @@ import com.av.pixel.exception.ExceptionResolver;
 import com.av.pixel.exception.Refusal;
 import com.av.pixel.helper.SequenceGeneratorService;
 import com.av.pixel.jobs.FreePictures;
+import com.av.pixel.offers.Offer;
+import com.av.pixel.offers.Offers;
+import com.av.pixel.payments.ApplePurchases;
 import com.av.pixel.photos.PhotoService;
 import com.av.pixel.repository.UserTokenRepository;
 import com.av.pixel.service.impl.UserTokenServiceImpl;
@@ -59,9 +63,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -80,6 +88,7 @@ class AccountsMongoTest {
     private StoppedUsers stopped;
     private UserTokenServiceImpl tokens;
     private final FreePictures freePictures = mock(FreePictures.class);
+    private final Offers offers = mock(Offers.class);
     private final PhotoService photos = mock(PhotoService.class);
     private final ContentPublisher content = mock(ContentPublisher.class);
     private final ContentState switches = new ContentState();
@@ -95,7 +104,7 @@ class AccountsMongoTest {
     @BeforeEach
     void setUp () {
         bench = new MoneyBench();
-        meView = new MeView(bench.users, bench.mongo, bench.wallet, new Codes(bench.mongo), freePictures);
+        meView = new MeView(bench.users, bench.mongo, bench.wallet, new Codes(bench.mongo), freePictures, offers);
         tokens = new UserTokenServiceImpl(bench.repositories.getRepository(UserTokenRepository.class), bench.users, bench.mongo);
         consent = new Consent(bench.mongo, otherParts.getBeanProvider(PhotoService.class), content, 2);
         when(content.state()).thenReturn(switches);
@@ -104,7 +113,8 @@ class AccountsMongoTest {
         web = MockMvcBuilders.standaloneSetup(
                         signedIn(new SessionController(guests(3, 5), tokens)),
                         new AdminController(tokens),
-                        signedIn(new MeController(meView, otherParts.getBeanProvider(MeJob.class), consent)),
+                        signedIn(new MeController(meView, otherParts.getBeanProvider(MeJob.class), consent, offers)),
+                        signedIn(new PurchaseController(mock(ApplePurchases.class), meView, code -> null, offers)),
                         new CreditAdminController(gifts, new People(bench.users, meView, new Codes(bench.mongo), stopped), stopped))
                 .setControllerAdvice(new ExceptionResolver()).build();
     }
@@ -203,6 +213,64 @@ class AccountsMongoTest {
         assertEquals(MeView.storeId("P1"), meView.of("P1").storeId());
         assertEquals(1, meView.of("P1").freePictures());
         assertEquals(MeView.storeId("P1"), meView.of("P1").with("a job").storeId());
+    }
+
+    @Test
+    void onlyAnOpeningCanGiveAnOffer () throws Exception {
+        String token = token(bench.user("P1", 5));
+        when(offers.shown(List.of("P1"))).thenReturn(new Offer("a1", "cheap", "normal", 1050, 1_000, 5, true, null));
+        for (String other : List.of("", "?opened=", "?opened=false", "?opened=1")) {
+            assertEquals(200, call(get("/api/v2/me" + other).header("token", token)).status());
+        }
+        verify(offers, never()).opened(any());
+        Answer me = call(get("/api/v2/me?opened=true").header("token", token));
+        verify(offers).opened("P1");
+        assertEquals(JSON.readTree("{\"id\":\"a1\",\"productId\":\"cheap\",\"instead\":\"normal\",\"credits\":1050,\"until\":1000,\"left\":5,\"seen\":true}"),
+                me.data().get("offer"));
+        assertEquals(401, call(get("/api/v2/me?opened=true")).status());
+    }
+
+    @Test
+    void anOfferThatFailsDoesNotStopTheAnswer () throws Exception {
+        String token = token(bench.user("P1", 5));
+        doThrow(new IllegalStateException("down")).when(offers).opened(any());
+        when(offers.shown(any())).thenThrow(new IllegalStateException("down"));
+        Answer me = call(get("/api/v2/me?opened=true").header("token", token));
+        assertEquals(List.of(200, 5), List.of(me.status(), me.data().get("credits").asInt()));
+        assertFalse(me.data().has("offer"));
+    }
+
+    @Test
+    void theCardWasSeenOrClosed () throws Exception {
+        String token = token(bench.user("P1", 5));
+        Answer me = call(post("/api/v2/me/offer").header("token", token).content("{\"id\":\"a1\",\"seen\":true}"));
+        assertEquals(List.of(200, 5), List.of(me.status(), me.data().get("credits").asInt()));
+        verify(offers).seen("P1", "a1", true, false);
+        call(post("/api/v2/me/offer").header("token", token).content("{\"id\":\"a1\",\"seen\":false,\"hidden\":true,\"more\":1}"));
+        verify(offers).seen("P1", "a1", false, true);
+        assertEquals(400, call(post("/api/v2/me/offer").header("token", token).content("{\"seen\":\"maybe\"}")).status());
+        assertEquals(400, call(post("/api/v2/me/offer").header("token", token).content("nonsense")).status());
+        assertEquals(401, call(post("/api/v2/me/offer").content("{}")).status());
+        verify(offers, times(2)).seen(any(), any(), anyBoolean(), anyBoolean());
+    }
+
+    @Test
+    void aPurchaseThatWasNotFinished () throws Exception {
+        String token = token(bench.user("P1", 5));
+        String path = "/api/v2/purchases/unfinished";
+        for (String body : List.of("{\"productId\":\"p\",\"ago\":7}", "{\"productId\":\"p\"}", "{}", "{\"ago\":-99999999999999999999999}")) {
+            Answer answer = call(post(path).header("token", token).content(body));
+            assertEquals(200, answer.status(), body);
+            assertTrue(answer.data().isEmpty(), body);
+        }
+        verify(offers).unfinished("P1", "p", 7.0);
+        verify(offers).unfinished("P1", "p", null);
+        verify(offers).unfinished("P1", null, null);
+        for (String body : List.of("{\"productId\":\"p\",\"ago\":\"long\"}", "nonsense", "")) {
+            assertEquals(400, call(post(path).header("token", token).content(body)).status(), body);
+        }
+        assertEquals(401, call(post(path).content("{\"productId\":\"p\"}")).status());
+        verify(offers, times(4)).unfinished(any(), any(), any());
     }
 
     @Test

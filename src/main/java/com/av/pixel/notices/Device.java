@@ -31,6 +31,8 @@ public class Device {
     private boolean work;
     /** Wants to hear about new effects. Null when not */
     private Boolean ideas;
+    /** Said yes to words that name offers too. Null when not, also for everybody who said yes before there were any */
+    private Boolean offers;
     /** When a reminder of the phone itself will come */
     private Date planned;
 

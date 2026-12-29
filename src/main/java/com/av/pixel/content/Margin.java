@@ -8,6 +8,8 @@ import java.util.List;
 public final class Margin {
 
     public static final int LOWEST_PERCENT = 60;
+    /** For a pack that is a special offer. It does not count in {@link #percent}, or no effect would be dear enough any more. */
+    public static final int LOWEST_OFFER_PERCENT = 35;
 
     private static final double AFTER_TAX = 0.92;
     private static final double AFTER_REFUNDS = 0.95;
@@ -23,12 +25,31 @@ public final class Margin {
     public static int percent (long costMicros, boolean video, int credits, List<Pack> packs) {
         double earnedPerCredit = packs.stream()
                 .filter(pack -> pack.getCredits() > 0)
-                .mapToDouble(pack -> pack.getUsdCents() / 100.0 * AFTER_TAX * AFTER_REFUNDS * AFTER_APPLE / pack.getCredits())
+                .mapToDouble(pack -> earned(pack.getUsdCents()) / pack.getCredits())
                 .min().orElse(0);
         if (earnedPerCredit <= 0 || credits <= 0) {
             return 0;
         }
         double cost = costMicros / 1_000_000.0 * WITH_FAILED_WORK + (video ? VIDEO_SAFETY_USD : IMAGE_SAFETY_USD);
         return (int) Math.round(100 * (1 - cost / (credits * earnedPerCredit)));
+    }
+
+    /**
+     * What is left of one pack when its credits are spent on what costs us the most that {@link #LOWEST_PERCENT} allows.
+     *
+     * @param normal the packs of the credits page, which decide how dear the AI may be
+     */
+    public static int ofPack (int credits, int usdCents, List<Pack> normal) {
+        double earned = earned(usdCents);
+        if (earned <= 0) {
+            return 0;
+        }
+        double dearest = normal.stream().filter(pack -> pack.getCredits() > 0)
+                .mapToDouble(pack -> earned(pack.getUsdCents()) / pack.getCredits()).min().orElse(0);
+        return (int) Math.round(100 * (1 - (100 - LOWEST_PERCENT) / 100.0 * credits * dearest / earned));
+    }
+
+    private static double earned (int usdCents) {
+        return usdCents / 100.0 * AFTER_TAX * AFTER_REFUNDS * AFTER_APPLE;
     }
 }

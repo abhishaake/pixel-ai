@@ -12,6 +12,7 @@ import com.av.pixel.helper.SequenceGeneratorService;
 import com.av.pixel.jobs.JobStore;
 import com.av.pixel.jobs.UserFiles;
 import com.av.pixel.library.OldItems;
+import com.av.pixel.offers.Offers;
 import com.av.pixel.photos.ClipCheck;
 import com.av.pixel.photos.PhotoServiceImpl;
 import com.av.pixel.repository.UserRepository;
@@ -36,7 +37,7 @@ class AccountBeansTest {
     void springCanBuildEveryPart () {
         ApplicationContextRunner server = new ApplicationContextRunner().withPropertyValues("apple.app-store.bundle-id=our.app");
         for (Class<?> other : List.of(MongoTemplate.class, UserRepository.class, UserCreditService.class, UserTokenService.class, Wallet.class,
-                SequenceGeneratorService.class, IdentityVerifier.class, PrivateFiles.class, ImageReader.class, SafetyCheck.class, OldItems.class, FreePictures.class)) {
+                SequenceGeneratorService.class, IdentityVerifier.class, PrivateFiles.class, ImageReader.class, SafetyCheck.class, OldItems.class, FreePictures.class, Offers.class)) {
             server = withMock(server, other);
         }
         server.withUserConfiguration(RestTemplateConfig.class, Codes.class, Identities.class, AccountIndexes.class, SessionLimit.class, MeView.class,

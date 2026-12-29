@@ -64,6 +64,7 @@ public class Leaving {
             new Table("outbox", "userCode"),
             new Table("activities", "userCode"),
             new Table("idea_people", "userCode"),
+            new Table("offer_people", "userCode"),
             new Table("events", "userCode"),
             new Table("visits", "userCode"),
             new Table(FRIEND_CODES, "userCode"),

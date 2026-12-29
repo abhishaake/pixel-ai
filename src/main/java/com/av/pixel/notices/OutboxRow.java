@@ -18,6 +18,8 @@ public class OutboxRow {
     static final String READY = "ready";
     static final String FAILED_ITEM = "failed";
     static final String IDEA = "idea";
+    /** About a special offer. Its id stands in idea */
+    static final String OFFER = "offer";
     /** An idea that somebody sent to one user from the admin page */
     static final String TEST = "test";
 
@@ -29,13 +31,15 @@ public class OutboxRow {
     static final String GIVEN_UP = "given-up";
     static final String FAILED = "failed";
 
-    /** ready:(job), also for one that did not work, idea:(idea):(user code) or test:(idea):(time) */
+    /** ready:(job), also for one that did not work, idea:(idea):(user code), offer:(offer):(user code) or test:(idea):(time) */
     @Id
     private String id;
     private String userCode;
     private String kind;
     private String job;
     private String idea;
+    /** Somebody sent this one from the admin page */
+    private Boolean byHand;
 
     private String state;
     private Date created;
@@ -48,7 +52,7 @@ public class OutboxRow {
     /** Fingerprints of the phones that Apple took it for */
     private Set<String> done = new LinkedHashSet<>();
     private Date sentAt;
-    /** An idea that was tapped */
+    /** An idea or offer that was tapped */
     private Boolean opened;
 
     static String ready (String job) {
@@ -57,6 +61,19 @@ public class OutboxRow {
 
     static String idea (String idea, String userCode) {
         return "idea:" + idea + ":" + userCode;
+    }
+
+    static String offer (String offer, String userCode) {
+        return "offer:" + offer + ":" + userCode;
+    }
+
+    /** What nobody waits for. Messages about items come first */
+    boolean hasTime () {
+        return IDEA.equals(kind) || OFFER.equals(kind);
+    }
+
+    boolean isByHand () {
+        return Boolean.TRUE.equals(byHand);
     }
 
     static String test (String idea, long time) {

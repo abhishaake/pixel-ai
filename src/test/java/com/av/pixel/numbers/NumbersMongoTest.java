@@ -78,7 +78,7 @@ class NumbersMongoTest {
         bench = new MoneyBench();
         new NoticeIndexes(bench.mongo).create();
         parts = new NoticeBench.Parts(bench.mongo, new JobStore(bench.mongo), NoticeBench.withoutKey(), bench.clock);
-        events = new Events(bench.mongo, parts.ideas, bench.clock);
+        events = new Events(bench.mongo, parts.ideas, parts.offerNotices, bench.clock);
         numbers = new Numbers(bench.mongo, parts.devices, parts.outbox, bench.clock);
     }
 
@@ -262,7 +262,7 @@ class NumbersMongoTest {
     @Test
     void oneForEachPersonNameAndDay () throws Exception {
         List<Callable<Object>> calls = Collections.nCopies(8, () -> {
-            new Events(bench.mongo, parts.ideas, bench.clock).add("A", List.of("open", "saved", "open"));
+            new Events(bench.mongo, parts.ideas, parts.offerNotices, bench.clock).add("A", List.of("open", "saved", "open"));
             return true;
         });
         atOnce(calls);

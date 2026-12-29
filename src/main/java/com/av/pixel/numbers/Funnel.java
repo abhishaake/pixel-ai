@@ -2,6 +2,7 @@ package com.av.pixel.numbers;
 
 import com.av.pixel.content.ContentPublisher;
 import com.av.pixel.exception.Refusal;
+import com.av.pixel.offers.OfferSettings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
@@ -43,11 +44,16 @@ public class Funnel {
     public record Blocker (String name, long times) {
     }
 
+    /** Each special offer counts once, on the day it happened. @param normal the normal pack was bought while the offer was there */
+    public record Offers (boolean on, long given, long seen, long bought, long normal) {
+    }
+
     /**
      * @param okIsOff  the sheet that asks for permission is switched off now
      * @param blockers only those that happened, the most frequent first
      */
-    public record Report (String from, String to, boolean okIsOff, List<Step> result, List<Step> pay, List<Blocker> blockers) {
+    public record Report (String from, String to, boolean okIsOff, List<Step> result, List<Step> pay, List<Blocker> blockers,
+                          Offers offer) {
     }
 
     /** @param days 7, 30 or 90, and today is one of them */
@@ -59,7 +65,13 @@ public class Funnel {
         Map<String, Long> first = sums(Steps.FIRST, from, today), daily = sums(Steps.DAY, from, today);
         List<Blocker> blockers = Steps.BLOCKERS.stream().filter(daily::containsKey).map(name -> new Blocker(name, daily.get(name)))
                 .sorted(Comparator.comparingLong(Blocker::times).reversed()).toList();
-        return new Report(from.toString(), today.toString(), content.state().isOffConsent(), steps(Steps.RESULT, first), steps(Steps.PAY, first), blockers);
+        return new Report(from.toString(), today.toString(), content.state().isOffConsent(), steps(Steps.RESULT, first), steps(Steps.PAY, first), blockers,
+                offers(daily));
+    }
+
+    private Offers offers (Map<String, Long> daily) {
+        return new Offers(OfferSettings.now(mongoTemplate).isOn(), daily.getOrDefault(Steps.OFFER_GIVEN, 0L), daily.getOrDefault(Steps.OFFER_SEEN, 0L),
+                daily.getOrDefault(Steps.OFFER_BOUGHT, 0L), daily.getOrDefault(Steps.OFFER_NORMAL, 0L));
     }
 
     private static List<Step> steps (List<String> names, Map<String, Long> sums) {

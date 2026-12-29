@@ -19,6 +19,7 @@ import com.av.pixel.dao.Transactions;
 import com.av.pixel.dao.User;
 import com.av.pixel.enums.OrderStatusEnum;
 import com.av.pixel.exception.AuthenticationException;
+import com.av.pixel.offers.Offers;
 import com.av.pixel.payments.ApplePurchases.State;
 import com.av.pixel.payments.ApplePurchases.Taken;
 import com.av.pixel.repository.TransactionRepository;
@@ -60,8 +61,10 @@ class ApplePurchasesMongoTest {
 
     private static final Taken LATER = new Taken(State.LATER, 0);
 
-    private MoneyBench bench;
-    private ApplePurchases one;
+    MoneyBench bench;
+    /** What is bought. A special offer in another test, where the same must be true */
+    String pack = "small";
+    ApplePurchases one;
     private ApplePurchases two;
     private final AppleTransactionVerifier verifier = mock(AppleTransactionVerifier.class);
     /** By what the app sends, which is the same as Apple's id here */
@@ -80,18 +83,22 @@ class ApplePurchasesMongoTest {
             }
             return transaction;
         });
-        bench.mongo.save(new PackHistory().setId("small").setCredits(140));
+        bench.mongo.save(new PackHistory().setId(pack).setCredits(140));
         bench.user("P1", 10);
         lines.start();
         ((Logger) LoggerFactory.getLogger("com.av.pixel.payments")).addAppender(lines);
     }
 
+    Offers offers () {
+        return mock(Offers.class);
+    }
+
     /** Our servers share only the database, not the lock in memory. */
-    private ApplePurchases server () {
+    ApplePurchases server () {
         Codes codes = new Codes(bench.mongo);
         return new ApplePurchases(codes, verifier, new Packs(bench.mongo), new SandboxDays(bench.mongo, bench.clock),
                 new CreditGrantService(bench.mongo, bench.repositories.getRepository(TransactionRepository.class), bench.userCredits, new RLock(), codes),
-                bench.mail);
+                bench.mail, offers());
     }
 
     @AfterEach
@@ -100,8 +107,8 @@ class ApplePurchasesMongoTest {
         bench.close();
     }
 
-    private JWSTransactionDecodedPayload bought (String id) {
-        JWSTransactionDecodedPayload transaction = new JWSTransactionDecodedPayload().transactionId(id).productId("small").type(Type.CONSUMABLE)
+    JWSTransactionDecodedPayload bought (String id) {
+        JWSTransactionDecodedPayload transaction = new JWSTransactionDecodedPayload().transactionId(id).productId(pack).type(Type.CONSUMABLE)
                 .environment(Environment.PRODUCTION);
         signed.put(id, transaction);
         return transaction;
@@ -186,8 +193,8 @@ class ApplePurchasesMongoTest {
         assertEquals(2, bench.rows().size());
     }
 
-    private static CreditClaim claim (String id, String user) {
-        return new CreditClaim().setId("APPLE:" + id).setUserCode(user).setPackageId("small").setCredits(140).setCreated(new Date());
+    private CreditClaim claim (String id, String user) {
+        return new CreditClaim().setId("APPLE:" + id).setUserCode(user).setPackageId(pack).setCredits(140).setCreated(new Date());
     }
 
     @Test
@@ -241,7 +248,7 @@ class ApplePurchasesMongoTest {
         RLock busy = mock(RLock.class);
         Codes codes = new Codes(bench.mongo);
         ApplePurchases server = new ApplePurchases(codes, verifier, new Packs(bench.mongo), new SandboxDays(bench.mongo),
-                new CreditGrantService(bench.mongo, bench.repositories.getRepository(TransactionRepository.class), bench.userCredits, busy, codes), bench.mail);
+                new CreditGrantService(bench.mongo, bench.repositories.getRepository(TransactionRepository.class), bench.userCredits, busy, codes), bench.mail, offers());
         assertEquals(LATER, server.take("P1", "t1"));
     }
 

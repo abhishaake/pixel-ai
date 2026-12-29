@@ -1,5 +1,7 @@
 package com.av.pixel.accounts;
 
+import com.av.pixel.content.AdminLog;
+import com.av.pixel.content.ContentPublisher;
 import com.av.pixel.jobs.FreePictures;
 import com.av.pixel.apple.AppleSignIn;
 import com.av.pixel.auth.identity.IdentityVerifier;
@@ -16,6 +18,10 @@ import com.av.pixel.helper.UserCreditHelper;
 import com.av.pixel.jobs.JobStore;
 import com.av.pixel.jobs.UserFiles;
 import com.av.pixel.library.OldItems;
+import com.av.pixel.numbers.Steps;
+import com.av.pixel.offers.OfferDesk;
+import com.av.pixel.offers.Offers;
+import com.av.pixel.payments.Packs;
 import com.av.pixel.photos.ClipCheck;
 import com.av.pixel.photos.PhotoServiceImpl;
 import com.av.pixel.repository.TransactionRepository;
@@ -73,6 +79,7 @@ class SignInBench implements AutoCloseable {
     final MongoTemplate mongo = money.mongo;
     final PrivateFiles files = mock(PrivateFiles.class);
     final OldItems oldItems = mock(OldItems.class);
+    final ContentPublisher content = mock(ContentPublisher.class);
     final AppleSignIn apple = mock(AppleSignIn.class);
     /** What Apple and Google confirm: the text of the proof and the person */
     final Map<String, VerifiedIdentity> people = new ConcurrentHashMap<>();
@@ -101,6 +108,7 @@ class SignInBench implements AutoCloseable {
         final SignIn signIn;
         final Leaving leaving;
         final MeView meView;
+        final Offers offers;
 
         /** @param stopsBefore this step, counted from 1. Never when below 1 */
         Server (int stopsBefore) {
@@ -122,7 +130,10 @@ class SignInBench implements AutoCloseable {
             WalletMongo wallet = new WalletMongo(weak, credits, new CreditHistory(weak));
             codes = new Codes(weak);
             identities = new Identities(weak, users);
-            meView = new MeView(users, weak, wallet, codes, mock(FreePictures.class));
+            // No Publish here, so nothing is on the credits page until a test says so
+            OfferDesk desk = new OfferDesk(weak, content, new Packs(weak), new AdminLog(weak), money.clock);
+            offers = new Offers(weak, codes, desk, new Steps(weak, 600, money.clock), money.clock);
+            meView = new MeView(users, weak, wallet, codes, mock(FreePictures.class), offers);
             guests = new Guests(null, new SequenceGeneratorService(weak), users, tokens, meView);
             join = new Join(weak, credits, tokens, money.clock);
             IdentityVerifier verifier = mock(IdentityVerifier.class);
@@ -188,6 +199,11 @@ class SignInBench implements AutoCloseable {
             server.credits.addCreditsOnce(code, credits, "gift:" + code);
         }
         return new Guest(code, server.tokens.registerToken(code).getAccessToken());
+    }
+
+    /** The code of whom this is about */
+    String user (Me me) {
+        return mongo.findAll(User.class).stream().map(User::getCode).filter(code -> MeView.storeId(code).equals(me.storeId())).findFirst().orElseThrow();
     }
 
     User user (String code) {

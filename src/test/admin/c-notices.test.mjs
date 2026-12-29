@@ -268,6 +268,32 @@ test('a funnel of nobody, an empty answer and another time', async () => {
   assert.match(root.textContent, /The way to the first payment/)
 })
 
+test('special offers stand between the way to the first payment and what got in the way', async () => {
+  await withFunnel({ offer: { on: true, given: 1040, seen: 936, bought: 90, normal: 3 } }, root => {
+    assert.match(root.textContent, /The way to the first payment.*Special offer.*What got in the way/)
+    assert.deepEqual(rowsOf(root)[2].slice(1), ['Offers given1,040', 'Seen in the app93690%', 'Bought909%', 'Bought the normal pack while the offer was there30%'])
+    assert.match(root.textContent, /Each offer counts once, on the day it happened, in UTC\./)
+    assert.doesNotMatch(root.textContent, /Many offers were not seen/)
+  })
+})
+
+test('the funnel without offers, with too few of them seen, and right after switching on', async () => {
+  for (const offer of [undefined, null, { on: false, given: 0, seen: 0, bought: 0, normal: 0 }]) {
+    await withFunnel({ offer }, root => {
+      assert.doesNotMatch(root.textContent, /Special offer|null|undefined/)
+      assert.equal(root.querySelectorAll('table').length, 3)
+    })
+  }
+  for (const [offer, isWarned] of [[{ on: false, given: 0, seen: 0, bought: 1, normal: 0 }, false], [{ on: true, given: 0, seen: 0, bought: 0, normal: 0 }, false],
+    [{ on: true, given: 9, seen: 0, bought: 0, normal: 0 }, false], [{ on: true, given: 10, seen: 5, bought: 0, normal: 0 }, false], [{ on: true, given: 10, seen: 4, bought: 0, normal: 0 }, true]]) {
+    await withFunnel({ offer }, root => {
+      assert.match(root.textContent, /Special offer/)
+      assert.equal(/Many offers were not seen/.test(root.textContent), isWarned, JSON.stringify(offer))
+      assert.doesNotMatch(root.textContent, /NaN|undefined|null|Infinity/)
+    })
+  }
+})
+
 test('the page has words for every step the server counts', () => {
   const java = readFileSync(new URL('../../main/java/com/av/pixel/numbers/Steps.java', import.meta.url), 'utf8')
   const page = readFileSync(new URL('../../main/resources/static/admin/js/funnel.js', import.meta.url), 'utf8')
@@ -361,7 +387,7 @@ test('times on phones, by their own clock and only in the daytime', () => {
 test('every class of these screens has a rule', () => {
   const read = name => readFileSync(new URL('../../main/resources/static/admin/' + name, import.meta.url), 'utf8')
   const rules = new Set([...(read('admin.css') + read('pages.css')).matchAll(/\.([a-z][\w-]*)/g)].map(match => match[1]))
-  for (const name of ['ideas', 'notices', 'numbers', 'funnel', 'fal', 'notice-parts']) {
+  for (const name of ['ideas', 'notices', 'offer', 'numbers', 'funnel', 'fal', 'notice-parts']) {
     const used = [...read(`js/${name}.js`).matchAll(/class: '([^']+)'/g)].flatMap(match => match[1].split(' '))
     assert.deepEqual([...new Set(used)].filter(one => !rules.has(one)), [], name)
   }

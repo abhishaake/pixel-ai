@@ -29,6 +29,9 @@ public class DeviceRequest {
     /** Tell me about new effects */
     Boolean ideas;
 
+    /** And about lower prices. Counts only together with ideas. Older apps do not send it */
+    Boolean offers;
+
     /** When a reminder of the phone itself will come, in milliseconds, or null */
     Long planned;
 }

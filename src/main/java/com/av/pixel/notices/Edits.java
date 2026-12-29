@@ -13,35 +13,35 @@ import java.util.List;
 import java.util.Objects;
 
 /** Changes from the admin page. Nobody writes over what somebody else has changed in the meantime. */
-final class Edits {
+public final class Edits {
 
     private Edits () {
     }
 
     /** What is wrong, and in which field. */
-    record Problem (String field, String text) {
+    public record Problem (String field, String text) {
     }
 
     /** @param seen when the record was changed last, as the page knows it. Null when there was none */
-    static void check (Long seen, Date updated) {
+    public static void check (Long seen, Date updated) {
         if (!Objects.equals(seen, millis(updated))) {
             throw changed();
         }
     }
 
-    static void check (List<Problem> problems) {
+    public static void check (List<Problem> problems) {
         if (!problems.isEmpty()) {
             throw new Refusal(HttpStatus.BAD_REQUEST, "problems", "Please correct this first.").with("problems", problems);
         }
     }
 
     /** Always later than the one before, also within one millisecond. */
-    static Date next (Date now, Date before) {
+    public static Date next (Date now, Date before) {
         return before == null || now.after(before) ? now : new Date(before.getTime() + 1);
     }
 
     /** One step, for a table with one record. */
-    static <T> void replace (MongoTemplate mongoTemplate, String id, T row, Date before) {
+    public static <T> void replace (MongoTemplate mongoTemplate, String id, T row, Date before) {
         try {
             mongoTemplate.findAndReplace(Query.query(Criteria.where("_id").is(id).and("updated").is(before)), row, FindAndReplaceOptions.options().upsert());
         } catch (DuplicateKeyException e) {
@@ -53,7 +53,7 @@ final class Edits {
         return new Refusal(HttpStatus.CONFLICT, "changed", "Somebody else changed this just now. Look again and repeat.");
     }
 
-    static Long millis (Date date) {
+    public static Long millis (Date date) {
         return date == null ? null : date.getTime();
     }
 }

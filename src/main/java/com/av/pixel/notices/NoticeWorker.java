@@ -8,6 +8,7 @@ import com.av.pixel.jobs.JobStore;
 import com.av.pixel.notices.ApplePush.Answer;
 import com.av.pixel.notices.ApplePush.Letter;
 import com.av.pixel.notices.Messages.Alert;
+import com.av.pixel.offers.OfferPerson.Given;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * One thread of our own that tells people that their item is ready. It works from what is in the database, so a server
@@ -51,6 +54,7 @@ public class NoticeWorker {
     private final Devices devices;
     private final Activities activities;
     private final Ideas ideas;
+    private final OfferNotices offerNotices;
     private final Messages messages;
     private final ApplePush apple;
     private final JobStore jobs;
@@ -58,16 +62,18 @@ public class NoticeWorker {
     private final Clock clock;
     private Instant nextProgress = Instant.MIN;
     private Instant nextIdeas = Instant.MIN;
+    /** The ideas of this minute have not begun yet */
+    private boolean isIdeasNext;
     private volatile boolean isStopping;
     private Thread thread;
 
     @Autowired
-    public NoticeWorker (Notices notices, Features features, Outbox outbox, Devices devices, Activities activities, Ideas ideas, Messages messages,
+    public NoticeWorker (Notices notices, Features features, Outbox outbox, Devices devices, Activities activities, Ideas ideas, OfferNotices offerNotices, Messages messages,
                          ApplePush apple, JobStore jobs, Codes codes) {
-        this(notices, features, outbox, devices, activities, ideas, messages, apple, jobs, codes, Clock.systemUTC());
+        this(notices, features, outbox, devices, activities, ideas, offerNotices, messages, apple, jobs, codes, Clock.systemUTC());
     }
 
-    NoticeWorker (Notices notices, Features features, Outbox outbox, Devices devices, Activities activities, Ideas ideas, Messages messages,
+    NoticeWorker (Notices notices, Features features, Outbox outbox, Devices devices, Activities activities, Ideas ideas, OfferNotices offerNotices, Messages messages,
                   ApplePush apple, JobStore jobs, Codes codes, Clock clock) {
         this.notices = notices;
         this.features = features;
@@ -75,6 +81,7 @@ public class NoticeWorker {
         this.devices = devices;
         this.activities = activities;
         this.ideas = ideas;
+        this.offerNotices = offerNotices;
         this.messages = messages;
         this.apple = apple;
         this.jobs = jobs;
@@ -141,18 +148,34 @@ public class NoticeWorker {
             }
         }
         // Others may be waiting for a message about an item
-        if (row == null || OutboxRow.IDEA.equals(row.getKind())) {
-            try {
-                if (!clock.instant().isBefore(nextIdeas)) {
-                    nextIdeas = clock.instant().plus(LOOK_FOR_IDEAS);
-                    ideas.begin();
-                }
-                worked |= ideas.goOn();
-            } catch (RuntimeException e) {
-                log.error("Nobody could be chosen for an idea: {}", e.getClass().getSimpleName());
+        if (row == null || row.hasTime()) {
+            boolean isMinute = !clock.instant().isBefore(nextIdeas);
+            if (isMinute) {
+                nextIdeas = clock.instant().plus(LOOK_FOR_IDEAS);
+                isIdeasNext = true;
             }
+            // An offer ends soon and an idea can wait, and nobody gets both in one week
+            boolean isMore = choose("offer", isMinute ? offerNotices::begin : null, offerNotices::goOn);
+            if (!isMore) {
+                isMore = choose("idea", isIdeasNext ? ideas::begin : null, ideas::goOn);
+                isIdeasNext = false;
+            }
+            worked |= isMore;
         }
         return worked;
+    }
+
+    /** One that fails does not stop the other. @param begin null when it began before @return whether there is more to do in this minute */
+    private static boolean choose (String what, Runnable begin, BooleanSupplier goOn) {
+        try {
+            if (begin != null) {
+                begin.run();
+            }
+            return goOn.getAsBoolean();
+        } catch (RuntimeException e) {
+            log.error("Nobody could be chosen for an {}: {}", what, e.getClass().getSimpleName());
+            return false;
+        }
     }
 
     /** First the message is written and then the mark is taken away, so a stop in between only repeats it. */
@@ -184,6 +207,10 @@ public class NoticeWorker {
             sendIdea(row, family);
             return;
         }
+        if (OutboxRow.OFFER.equals(row.getKind())) {
+            sendOffer(row, family);
+            return;
+        }
         Job job = jobs.find(row.getJob());
         if (job == null || job.getDeleted() != null || job.getSeen() != null || !features.now().isReady() || !codes.isOpen(family.getFirst())) {
             outbox.end(row, OutboxRow.NOT_NEEDED);
@@ -203,7 +230,56 @@ public class NoticeWorker {
             return;
         }
         Device phone = ideas.phone(family);
-        if (isTooLate(row) || phone != null && !ideas.isDaytime(phone)) {
+        sendWithTime(row, family, phone, phone != null && ideas.isDaytime(phone), () -> Ideas.letter(row.getId(), idea, idea.getTitle(), ideas.untilEvening(phone)));
+    }
+
+    private void sendOffer (OutboxRow row, List<String> family) {
+        if (row.isByHand()) {
+            sendByHand(row, family);
+            return;
+        }
+        Given offer = offerNotices.offer(family, row.getIdea());
+        if (offer == null) {
+            outbox.end(row, OutboxRow.NOT_NEEDED);
+            return;
+        }
+        Device phone = offerNotices.phone(family);
+        sendWithTime(row, family, phone, phone != null && offerNotices.isNextDay(phone, offer), () -> offerNotices.letter(row, offer, phone));
+    }
+
+    /** Somebody wanted this one to go out, so at night it waits, and for a while also when it is our own fault. */
+    private void sendByHand (OutboxRow row, List<String> family) {
+        Device phone = offerNotices.phone(family);
+        if (phone == null || !row.getDone().isEmpty()) {
+            send(row, null, List.of());
+            return;
+        }
+        if (isTooLate(row) || phone.getZone() == null) {
+            giveUp(row);
+            return;
+        }
+        if (offerNotices.isPaused()) {
+            outbox.later(row);
+            return;
+        }
+        String what = OutboxRow.OFFER + ":" + row.getIdea();
+        if (!ideas.isDaytime(phone)) {
+            Instant morning = ideas.nextDaytime(phone);
+            ideas.moveWeek(family, what, morning);
+            outbox.postpone(row, Date.from(morning));
+            return;
+        }
+        Given offer = ideas.isWeekTaken(family, what) ? null : offerNotices.byHand(family, row.getIdea());
+        if (offer == null) {
+            outbox.end(row, OutboxRow.NOT_NEEDED);
+            return;
+        }
+        send(row, offerNotices.letter(row, offer, phone), List.of(phone));
+    }
+
+    /** @param isTime whether this phone may get it at this hour */
+    private void sendWithTime (OutboxRow row, List<String> family, Device phone, boolean isTime, Supplier<Letter> letter) {
+        if (isTooLate(row) || phone != null && !isTime) {
             // Better none than one at night
             giveUp(row);
             return;
@@ -218,7 +294,7 @@ public class NoticeWorker {
             outbox.end(row, OutboxRow.NOT_NEEDED);
             return;
         }
-        send(row, Ideas.letter(row.getId(), idea, idea.getTitle(), ideas.untilEvening(phone)), List.of(phone));
+        send(row, letter.get(), List.of(phone));
     }
 
     private boolean isTooLate (OutboxRow row) {
@@ -262,7 +338,7 @@ public class NoticeWorker {
         if (isLater) {
             outbox.later(row);
         } else if (!row.getDone().isEmpty()) {
-            if (outbox.end(row, OutboxRow.SENT) && OutboxRow.IDEA.equals(row.getKind())) {
+            if (outbox.end(row, OutboxRow.SENT) && row.hasTime()) {
                 ideas.sent(row);
             }
         } else if (isRefused) {

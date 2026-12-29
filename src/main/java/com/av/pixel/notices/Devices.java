@@ -67,10 +67,11 @@ public class Devices {
      * @param push     whether this server sends any
      * @param work     whether this phone gets those about finished items
      * @param ideas    whether this phone gets those about new effects
+     * @param offers   whether this phone gets those about lower prices too
      * @param nextIdea no idea and no reminder may come before this moment, or null
      * @param code     of the user, so that somebody can tell it to us
      */
-    public record View (boolean push, boolean work, boolean ideas, Long nextIdea, String code) {
+    public record View (boolean push, boolean work, boolean ideas, boolean offers, Long nextIdea, String code) {
     }
 
     /** One write names the user and the session, so a phone belongs to whoever sent it last. */
@@ -85,12 +86,14 @@ public class Devices {
         Date now = now();
         boolean isWork = Boolean.TRUE.equals(request.getWork());
         boolean isIdeas = Boolean.TRUE.equals(request.getIdeas());
+        boolean isOffers = isIdeas && Boolean.TRUE.equals(request.getOffers());
         Update change = new Update().set("userCode", userCode).set("session", session).set("sandbox", Boolean.TRUE.equals(request.getSandbox()))
                 .set("work", isWork).set("at", now).set("seenAt", now);
         put(change, "zone", zone(request.getZone()));
         put(change, "lang", smallWord(request.getLang()));
         put(change, "version", smallWord(request.getVersion()));
         put(change, "ideas", isIdeas ? true : null);
+        put(change, "offers", isOffers ? true : null);
         put(change, "planned", request.getPlanned() == null ? null : new Date(request.getPlanned()));
         List<String> family = codes.of(userCode);
         // Before the write, because it is the switch that counts and not each time the app says that it is on
@@ -115,7 +118,7 @@ public class Devices {
                 notices.wake();
             }
         }
-        return new View(notices.isOn(), isWork, isIdeas, nextIdea(family), userCode);
+        return new View(notices.isOn(), isWork, isIdeas, isOffers, nextIdea(family), userCode);
     }
 
     public View read (String userCode, String accessToken) {
@@ -126,7 +129,7 @@ public class Devices {
         }
         Device phone = session == null ? null : mongoTemplate.findOne(mine.with(Sort.by(Sort.Direction.DESC, "at")), Device.class);
         return new View(notices.isOn(), phone != null && phone.isWork(), phone != null && Boolean.TRUE.equals(phone.getIdeas()),
-                nextIdea(codes.of(userCode)), userCode);
+                phone != null && Boolean.TRUE.equals(phone.getOffers()), nextIdea(codes.of(userCode)), userCode);
     }
 
     /** This phone wants nothing any more. */

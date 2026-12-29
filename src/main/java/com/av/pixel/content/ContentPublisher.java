@@ -9,11 +9,10 @@ import com.av.pixel.content.draft.Recipe.Step;
 import com.av.pixel.content.draft.StorePage.Pack;
 import com.av.pixel.exception.Error;
 import com.av.pixel.payments.DeviceCheck;
-import com.av.pixel.payments.PackHistory;
+import com.av.pixel.payments.Packs;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -259,6 +258,14 @@ public class ContentPublisher {
         return state == null ? new ContentState().setId(config.getChannel()) : state;
     }
 
+    /** What the live credits page sells. Empty before the first Publish. */
+    public List<Pack> livePacks () {
+        Query query = Query.query(Criteria.where("_id").is(ContentVersion.id(config.getChannel(), state().getLive())));
+        query.fields().include("store.packs");
+        ContentVersion live = mongoTemplate.findOne(query, ContentVersion.class);
+        return live == null || live.getStore() == null ? List.of() : live.getStore().getPacks();
+    }
+
     ContentVersion version (int number) {
         if (number == 0) {
             return null;
@@ -423,13 +430,7 @@ public class ContentPublisher {
     /** From now on somebody may buy them, and then they count for ever, whatever the page says later. */
     private void keepPacks (List<Pack> packs) {
         for (Pack pack : packs) {
-            Query query = Query.query(Criteria.where("_id").is(pack.getProductId()));
-            try {
-                mongoTemplate.upsert(query, new Update().setOnInsert("credits", pack.getCredits()).setOnInsert("at", Date.from(clock.instant())), PackHistory.class);
-            } catch (DuplicateKeyException e) {
-                // Somebody else published it at the same moment.
-            }
-            int given = mongoTemplate.findOne(query, PackHistory.class).getCredits();
+            int given = Packs.keep(mongoTemplate, pack.getProductId(), pack.getCredits(), Date.from(clock.instant()));
             if (given != pack.getCredits()) {
                 throw new Error(HttpStatus.CONFLICT, "Not published. The pack " + pack.getProductId() + " gives " + given
                         + " credits for ever. Another number needs a new product id");

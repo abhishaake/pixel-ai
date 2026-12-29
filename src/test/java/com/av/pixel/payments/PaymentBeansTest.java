@@ -11,6 +11,9 @@ import com.av.pixel.content.ContentPublisher;
 import com.av.pixel.credits.Wallet;
 import com.av.pixel.jobs.FreePictures;
 import com.av.pixel.notices.Features;
+import com.av.pixel.numbers.Steps;
+import com.av.pixel.offers.OfferDesk;
+import com.av.pixel.offers.Offers;
 import com.av.pixel.repository.TransactionRepository;
 import com.av.pixel.repository.UserRepository;
 import com.av.pixel.service.SesEmailService;
@@ -48,7 +51,7 @@ class PaymentBeansTest {
         }
         return server.withUserConfiguration(RestTemplateConfig.class, RLock.class, Codes.class, Packs.class, SandboxDays.class, CreditGrantService.class,
                 ApplePurchases.class, DeviceCheckConfig.class, AdminLog.class, ContentConfig.class, ContentDrafts.class, ContentPublisher.class,
-                Features.class, FreePictures.class, MeView.class);
+                Features.class, FreePictures.class, MeView.class, Offers.class, OfferDesk.class, Steps.class);
     }
 
     private static <T> ApplicationContextRunner withMock (ApplicationContextRunner server, Class<T> type) {

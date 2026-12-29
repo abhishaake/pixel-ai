@@ -17,6 +17,7 @@ import com.av.pixel.dao.Transactions;
 import com.av.pixel.dao.UserCredit;
 import com.av.pixel.helper.SequenceGeneratorService;
 import com.av.pixel.jobs.FreePictures;
+import com.av.pixel.offers.Offers;
 import com.av.pixel.repository.UserRepository;
 import com.av.pixel.service.SesEmailService;
 import com.av.pixel.service.UserCreditService;
@@ -42,7 +43,7 @@ class MoneyBeansTest {
     void springCanBuildEveryPart () {
         ApplicationContextRunner server = new ApplicationContextRunner().withBean(SesClient.class, () -> mock(SesClient.class));
         for (Class<?> other : List.of(MongoTemplate.class, UserRepository.class, UserCreditService.class, UserTokenService.class,
-                SequenceGeneratorService.class, SesEmailService.class, FreePictures.class, AdminLog.class, ContentPublisher.class)) {
+                SequenceGeneratorService.class, SesEmailService.class, FreePictures.class, AdminLog.class, ContentPublisher.class, Offers.class)) {
             server = withMock(server, other);
         }
         server.withUserConfiguration(WalletMongo.class, CreditHistory.class, V1Payments.class, HoldSweep.class, SpendLimitMongo.class,

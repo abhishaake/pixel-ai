@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 
-/** Indexes for messages, ideas, counts and friends. Those by user code are in AccountIndexes too, and must be the same there. */
+/** Indexes for messages, ideas, offers, counts and friends. Those by user code are in AccountIndexes too, and must be the same there. */
 @Component
 @Slf4j
 @AllArgsConstructor
@@ -30,6 +30,8 @@ public class NoticeIndexes {
         ensure("devices", by("session"));
         // Only phones that want ideas, in the order in which Ideas goes through them
         ensure("devices", by("ideas").on("_id", Sort.Direction.ASC).partial(PartialIndexFilter.of(Criteria.where("ideas").is(true))));
+        // To know quickly that nobody wants offers
+        ensure("devices", by("offers").partial(PartialIndexFilter.of(Criteria.where("offers").is(true))));
         ensure("devices", by("seenAt").expire(Duration.ofDays(180)));
         ensure("outbox", by("state").on("due", Sort.Direction.ASC));
         ensure("outbox", by("userCode"));
@@ -37,6 +39,10 @@ public class NoticeIndexes {
         ensure("activities", by("userCode"));
         ensure("activities", by("at").expire(Duration.ofDays(1)));
         ensure("idea_people", by("userCode"));
+        ensure("offer_people", by("userCode"));
+        ensure("offer_people", by("offer.from"));
+        // At the moment that stands there
+        ensure("offer_people", by("goneAt").expire(Duration.ZERO));
         ensure("events", by("day").on("name", Sort.Direction.ASC));
         ensure("events", by("userCode"));
         ensure("events", by("at").expire(KEEP));

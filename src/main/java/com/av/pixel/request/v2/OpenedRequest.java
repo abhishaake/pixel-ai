@@ -6,9 +6,9 @@ import lombok.Data;
 @Data
 public class OpenedRequest {
 
-    /** ready, failed or idea */
+    /** ready, failed, idea or offer */
     String kind;
 
-    /** Only for an idea */
+    /** Only for an idea or offer */
     String id;
 }

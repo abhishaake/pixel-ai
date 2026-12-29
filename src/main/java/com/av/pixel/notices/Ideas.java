@@ -21,6 +21,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayDeque;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import static org.springframework.data.mongodb.core.query.Criteria.where;
@@ -175,7 +177,7 @@ public class Ideas {
 
     /** @param before what this person got, also as a guest @return the idea that comes next, or null when it is too early or there is none */
     private Suggestion next (List<IdeaPerson> before, List<Suggestion> running) {
-        if (before.stream().anyMatch(row -> row.getNext() != null && row.getNext().after(now()) || row.getUnopened() >= MOST_UNOPENED)) {
+        if (isTooEarly(before)) {
             return null;
         }
         return running.stream().filter(one -> before.stream().noneMatch(row -> row.getGiven().contains(one.getId()))).findFirst().orElse(null);
@@ -196,6 +198,59 @@ public class Ideas {
         if (idea == null) {
             return false;
         }
+        // First the week begins and then the message is written. A stop in between loses it, the other way round it could come twice
+        if (!beginWeek(person, before, idea.getId(), clock.instant())) {
+            return false;
+        }
+        outbox.add(new OutboxRow().setId(OutboxRow.idea(idea.getId(), person)).setUserCode(person).setKind(OutboxRow.IDEA).setIdea(idea.getId())
+                .setCreated(now()).setDue(now()));
+        return true;
+    }
+
+    /** For another message that counts as an idea. @return false when it is too early, or this person got this one before */
+    boolean beginWeek (List<String> family, String what) {
+        return beginWeek(family, what, clock.instant());
+    }
+
+    /** @param start when the message goes out, so that the week after it is a whole one */
+    boolean beginWeek (List<String> family, String what, Instant start) {
+        List<IdeaPerson> before = mongoTemplate.find(Query.query(where("_id").in(family)), IdeaPerson.class);
+        return !isTooEarly(before) && before.stream().noneMatch(row -> row.getGiven().contains(what)) && beginWeek(family.getFirst(), before, what, start);
+    }
+
+    /** The message goes out later than was planned, so the week after it begins later too. */
+    void moveWeek (List<String> family, String what, Instant start) {
+        mongoTemplate.updateMulti(Query.query(where("_id").in(family).and("given").is(what)), Update.update("next", Date.from(start.plus(WEEK))), IdeaPerson.class);
+    }
+
+    /**
+     * Between choosing and sending, a guest can become the same person as an account that got something in this week.
+     *
+     * @return whether something else comes first in the week of this message
+     */
+    boolean isWeekTaken (List<String> family, String what) {
+        List<IdeaPerson> rows = mongoTemplate.find(Query.query(where("_id").in(family).and("next").gt(now())), IdeaPerson.class);
+        Comparator<IdeaPerson> first = Comparator.comparing(IdeaPerson::getNext).thenComparing(IdeaPerson::getId);
+        return rows.stream().min(first).filter(row -> !row.getGiven().contains(what)).isPresent();
+    }
+
+    /** @return false when this person got something in the last week, or has it still to come */
+    boolean isWeekOver (List<String> family) {
+        return mongoTemplate.find(Query.query(where("_id").in(family)), IdeaPerson.class).stream().noneMatch(row -> row.getNext() != null && row.getNext().after(now()));
+    }
+
+    /** @return those of them who got something in the last week, or have it still to come */
+    Set<String> busy (Collection<String> people) {
+        return mongoTemplate.find(Query.query(where("_id").in(people).and("next").gt(now())), IdeaPerson.class).stream().map(IdeaPerson::getId).collect(Collectors.toSet());
+    }
+
+    /** @return whether this person did not open the last ones, so that no more go out */
+    boolean isTired (List<String> family) {
+        return mongoTemplate.exists(Query.query(where("_id").in(family).and("unopened").gte(MOST_UNOPENED)), IdeaPerson.class);
+    }
+
+    /** One step, so two servers never both do it. */
+    private boolean beginWeek (String person, List<IdeaPerson> before, String what, Instant start) {
         if (before.stream().noneMatch(row -> row.getId().equals(person))) {
             try {
                 mongoTemplate.insert(new IdeaPerson().setId(person).setUserCode(person).setNext(new Date(0)));
@@ -203,15 +258,13 @@ public class Ideas {
                 // Another server made it
             }
         }
-        // First the week begins and then the message is written. A stop in between loses it, the other way round it could come twice
-        Criteria free = where("_id").is(person).and("next").lte(now()).and("unopened").lt(MOST_UNOPENED).and("given").ne(idea.getId());
-        Update taken = new Update().set("next", Date.from(clock.instant().plus(WEEK))).push("given", idea.getId()).set("updated", now());
-        if (mongoTemplate.updateFirst(Query.query(free), taken, IdeaPerson.class).getMatchedCount() == 0) {
-            return false;
-        }
-        outbox.add(new OutboxRow().setId(OutboxRow.idea(idea.getId(), person)).setUserCode(person).setKind(OutboxRow.IDEA).setIdea(idea.getId())
-                .setCreated(now()).setDue(now()));
-        return true;
+        Criteria free = where("_id").is(person).and("next").lte(now()).and("unopened").lt(MOST_UNOPENED).and("given").ne(what);
+        Update taken = new Update().set("next", Date.from(start.plus(WEEK))).push("given", what).set("updated", now());
+        return mongoTemplate.updateFirst(Query.query(free), taken, IdeaPerson.class).getMatchedCount() == 1;
+    }
+
+    private boolean isTooEarly (List<IdeaPerson> before) {
+        return before.stream().anyMatch(row -> row.getNext() != null && row.getNext().after(now()) || row.getUnopened() >= MOST_UNOPENED);
     }
 
     /** The one phone that gets it: the one used last of those that want ideas. */
@@ -228,8 +281,17 @@ public class Ideas {
         return hour >= FIRST_HOUR && hour <= LAST_HOUR;
     }
 
+    /** Now, or when it is 10 o'clock there the next time. */
+    Instant nextDaytime (Device phone) {
+        ZonedDateTime there = clock.instant().atZone(ZoneId.of(phone.getZone()));
+        if (isDaytime(phone)) {
+            return there.toInstant();
+        }
+        return there.toLocalDate().plusDays(there.getHour() < FIRST_HOUR ? 0 : 1).atTime(FIRST_HOUR, 0).atZone(there.getZone()).toInstant();
+    }
+
     /** The phone has a reminder of its own in the same week, before or after. */
-    private boolean hasPlan (Device phone) {
+    boolean hasPlan (Device phone) {
         return phone.getPlanned() != null && Duration.between(clock.instant(), phone.getPlanned().toInstant()).abs().compareTo(WEEK) <= 0;
     }
 
@@ -242,22 +304,28 @@ public class Ideas {
     /** Apple took it for this person. */
     void sent (OutboxRow row) {
         mongoTemplate.updateFirst(Query.query(where("_id").is(row.getUserCode())), new Update().inc("unopened", 1).set("updated", now()), IdeaPerson.class);
-        mongoTemplate.updateFirst(Query.query(where("_id").is(row.getIdea())), new Update().inc("sent", 1), Suggestion.class);
+        if (OutboxRow.IDEA.equals(row.getKind())) {
+            mongoTemplate.updateFirst(Query.query(where("_id").is(row.getIdea())), new Update().inc("sent", 1), Suggestion.class);
+        }
     }
 
     /** Somebody tapped on it. @return true the first time, and only when it was sent to this person */
     public boolean opened (String userCode, String id) {
-        List<String> family = codes.of(userCode);
-        Criteria mine = where("_id").in(family.stream().map(code -> OutboxRow.idea(id, code)).toList()).and("done.0").exists(true);
-        if (!mongoTemplate.exists(Query.query(mine), OutboxRow.class)) {
-            return false;
-        }
-        startAgain(mongoTemplate, family);
-        if (mongoTemplate.updateFirst(Query.query(mine.and("opened").is(null)), Update.update("opened", true), OutboxRow.class).getMatchedCount() == 0) {
+        if (!isOpened(codes.of(userCode), code -> OutboxRow.idea(id, code))) {
             return false;
         }
         mongoTemplate.updateFirst(Query.query(where("_id").is(id)), new Update().inc("opened", 1), Suggestion.class);
         return true;
+    }
+
+    /** @param row the id of the message for each code of this person @return true the first time */
+    boolean isOpened (List<String> family, UnaryOperator<String> row) {
+        Criteria mine = where("_id").in(family.stream().map(row).toList()).and("done.0").exists(true);
+        if (!mongoTemplate.exists(Query.query(mine), OutboxRow.class)) {
+            return false;
+        }
+        startAgain(mongoTemplate, family);
+        return mongoTemplate.updateFirst(Query.query(mine.and("opened").is(null)), Update.update("opened", true), OutboxRow.class).getMatchedCount() == 1;
     }
 
     /** This person likes them again, so the unopened ones are forgotten. */

@@ -94,7 +94,11 @@ class AccessRulesTest {
             "NoticeAdminController.start",
             "NoticeAdminController.stop",
             "NoticeAdminController.suggestions",
-            "NoticeAdminController.test"));
+            "NoticeAdminController.test",
+            "OfferAdminController.read",
+            "OfferAdminController.save",
+            "OfferAdminController.people",
+            "OfferAdminController.send"));
 
     @Test
     void everyAddressSaysWhoMayUseIt () throws Exception {

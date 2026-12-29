@@ -130,9 +130,17 @@ public class Identities {
 
     /** Whether the person behind this account deleted one before. */
     public static boolean hasLeft (MongoTemplate mongoTemplate, User user) {
-        List<String> prints = Arrays.stream(Provider.values()).filter(provider -> subject(user, provider) != null)
+        return mongoTemplate.exists(Query.query(Criteria.where("_id").in(fingerprints(user))), LeftIdentity.class);
+    }
+
+    /** Whether the person behind this account deleted one after this moment. */
+    public static boolean hasLeftSince (MongoTemplate mongoTemplate, User user, Date since) {
+        return mongoTemplate.exists(Query.query(Criteria.where("_id").in(fingerprints(user)).and("at").gt(since)), LeftIdentity.class);
+    }
+
+    private static List<String> fingerprints (User user) {
+        return Arrays.stream(Provider.values()).filter(provider -> subject(user, provider) != null)
                 .map(provider -> fingerprint(provider, subject(user, provider))).toList();
-        return mongoTemplate.exists(Query.query(Criteria.where("_id").in(prints)), LeftIdentity.class);
     }
 
     private static String fingerprint (Provider provider, String subject) {

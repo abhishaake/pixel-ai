@@ -10,6 +10,7 @@ import com.av.pixel.controller.v2.DeviceController;
 import com.av.pixel.controller.v2.EventController;
 import com.av.pixel.controller.v2.FriendController;
 import com.av.pixel.controller.v2.NoticeAdminController;
+import com.av.pixel.controller.v2.OfferAdminController;
 import com.av.pixel.controller.v2.StepController;
 import com.av.pixel.credits.Gifts;
 import com.av.pixel.credits.MoneyBench;
@@ -20,8 +21,11 @@ import com.av.pixel.numbers.Events;
 import com.av.pixel.numbers.Funnel;
 import com.av.pixel.numbers.Numbers;
 import com.av.pixel.numbers.Steps;
+import com.av.pixel.offers.OfferDesk;
+import com.av.pixel.offers.Offers;
 import com.av.pixel.payments.AppleTransactionVerifier;
 import com.av.pixel.payments.DeviceCheck;
+import com.av.pixel.payments.Packs;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -51,11 +55,12 @@ class NoticesWiringTest {
                 .withUserConfiguration(Codes.class, JobStore.class, ApplePush.class, Features.class, Notices.class, Outbox.class, Devices.class, Activities.class,
                         Ideas.class, Messages.class, NoticeWorker.class, NoticeIndexes.class, DeviceController.class, AdminLog.class, Suggestions.class,
                         NoticeDesk.class, Numbers.class, NoticeAdminController.class, Events.class, EventController.class, Friends.class, FriendController.class,
-                        FreePictures.class, Funnel.class, Steps.class, StepController.class)
+                        FreePictures.class, Funnel.class, Steps.class, StepController.class, Offers.class, OfferDesk.class, OfferNotices.class, OfferMail.class,
+                        OfferAdminController.class, Packs.class)
                 .run(context -> {
                     assertNull(context.getStartupFailure());
                     for (Class<?> type : List.of(DeviceController.class, NoticeAdminController.class, EventController.class, FriendController.class, FreePictures.class,
-                            StepController.class)) {
+                            StepController.class, OfferAdminController.class)) {
                         assertNotNull(context.getBean(type));
                     }
                     assertFalse(context.getBean(Notices.class).isOn());
@@ -75,10 +80,11 @@ class NoticesWiringTest {
                         new AccountIndexes(bench.mongo).create();
                     }
                 }
-                assertEquals(Set.of("_id", "userCode", "session", "ideas,_id", "seenAt 15552000"), indexes(bench, "devices"));
+                assertEquals(Set.of("_id", "userCode", "session", "ideas,_id", "offers", "seenAt 15552000"), indexes(bench, "devices"));
                 assertEquals(Set.of("_id", "state,due", "userCode", "created 7776000"), indexes(bench, "outbox"));
                 assertEquals(Set.of("_id", "userCode", "at 86400"), indexes(bench, "activities"));
                 assertEquals(Set.of("_id", "userCode"), indexes(bench, "idea_people"));
+                assertEquals(Set.of("_id", "userCode", "offer.from", "goneAt 0"), indexes(bench, "offer_people"));
                 assertEquals(Set.of("_id", "day,name", "userCode", "at 7776000"), indexes(bench, "events"));
                 assertEquals(Set.of("_id", "first", "userCode", "at 7776000"), indexes(bench, "visits"));
                 assertEquals(Set.of("_id", "at 7776000"), indexes(bench, "step_sums"));

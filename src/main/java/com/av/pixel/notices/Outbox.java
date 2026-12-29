@@ -52,10 +52,10 @@ public class Outbox {
         }
     }
 
-    /** Gives the message that waits longest to this server. Counts as a try, so a stop counts too. Ideas have time. */
+    /** Gives the message that waits longest to this server. Counts as a try, so a stop counts too. Ideas and offers have time. */
     OutboxRow claim () {
-        OutboxRow row = claim(where("kind").ne(OutboxRow.IDEA));
-        return row != null ? row : claim(where("kind").is(OutboxRow.IDEA));
+        OutboxRow row = claim(where("kind").nin(OutboxRow.IDEA, OutboxRow.OFFER));
+        return row != null ? row : claim(where("kind").in(OutboxRow.IDEA, OutboxRow.OFFER));
     }
 
     private OutboxRow claim (Criteria kind) {
@@ -86,6 +86,11 @@ public class Outbox {
     void later (OutboxRow row) {
         Duration pause = PAUSES[Math.clamp(row.getTries() - 1, 0, PAUSES.length - 1)];
         change(mine(row), Update.update("due", in(pause)).unset("leaseUntil"));
+    }
+
+    /** It may only go out at this moment, and its hour begins there. */
+    void postpone (OutboxRow row, Date moment) {
+        change(mine(row), Update.update("due", moment).set("created", moment).unset("leaseUntil"));
     }
 
     /** There was no phone. When one came while we were looking, it goes on at once. */

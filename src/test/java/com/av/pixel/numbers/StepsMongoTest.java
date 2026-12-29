@@ -12,6 +12,7 @@ import com.av.pixel.notices.NoticeIndexes;
 import com.av.pixel.numbers.Funnel.Blocker;
 import com.av.pixel.numbers.Funnel.Report;
 import com.av.pixel.numbers.Funnel.Step;
+import com.av.pixel.offers.OfferSettings;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.bson.Document;
@@ -251,18 +252,39 @@ class StepsMongoTest {
         assertEquals(new Report("2027-01-04", "2027-01-10", false, List.of(new Step("open", 120), new Step("effect", 60), new Step("input", 0), new Step("create", 0),
                 new Step("ok_shown", 0), new Step("ok_yes", 0), new Step("started", 0), new Step("done", 11)),
                 List.of(new Step("open", 120), new Step("credits", 30), new Step("buy", 0), new Step("paid", 0)),
-                List.of(new Blocker("wall", 20), new Blocker("ok_no", 14), new Blocker("failed", 1))), report);
+                List.of(new Blocker("wall", 20), new Blocker("ok_no", 14), new Blocker("failed", 1)), new Funnel.Offers(false, 0, 0, 0, 0)), report);
         assertEquals(127, funnel.of(30).result().getFirst().phones());
         assertEquals(List.of("2026-12-12", "2026-10-13"), List.of(funnel.of(30).from(), funnel.of(90).from()));
         String json = JSON.writeValueAsString(report);
         assertTrue(json.startsWith("{\"from\":\"2027-01-04\",\"to\":\"2027-01-10\",\"okIsOff\":false,\"result\":[{\"name\":\"open\",\"phones\":120}"), json);
-        assertTrue(json.endsWith("{\"name\":\"failed\",\"times\":1}]}"), json);
+        assertTrue(json.endsWith("{\"name\":\"failed\",\"times\":1}],\"offer\":{\"on\":false,\"given\":0,\"seen\":0,\"bought\":0,\"normal\":0}}"), json);
 
         switches.setOffConsent(true);
         assertTrue(funnel.of(7).okIsOff());
         for (int days : List.of(0, 1, 31, -7)) {
             assertEquals("form", assertThrows(Refusal.class, () -> funnel.of(days)).getData().get("code"));
         }
+    }
+
+    /** Four sums that only the server writes, because the address for phones is open to everybody. */
+    @Test
+    void offersAreCountedByTheServerAlone () {
+        String[] names = {"offer_given", "offer_seen", "offer_bought", "offer_normal"};
+        send(first("2027-01-10", names));
+        send(day("2027-01-10", names));
+        assertEquals(Map.of(), sums());
+
+        for (int i = 0; i < names.length; i++) {
+            for (int j = 0; j <= i; j++) {
+                steps.count(names[i]);
+            }
+        }
+        sum("day", "2027-01-04", "offer_given", 10);
+        sum("day", "2027-01-03", "offer_given", 100);
+        bench.mongo.save(new OfferSettings().setOn(true));
+        assertEquals(new Funnel.Offers(true, 11, 2, 3, 4), funnel.of(7).offer());
+        assertEquals(111, funnel.of(30).offer().given());
+        assertEquals(List.of(), funnel.of(7).blockers(), "they are no blockers");
     }
 
     @Test

@@ -4,7 +4,7 @@ import { ask, badge, button, el, empty, notice, showError, toast } from './ui.js
 
 const SCREENS = [
   { id: 'effects', title: 'Effects', file: './effects.js' }, { id: 'home', title: 'Home', file: './home.js' },
-  { id: 'festivals', title: 'Festivals', file: './festivals.js' }, { id: 'prices', title: 'Prices', file: './prices.js' },
+  { id: 'festivals', title: 'Festivals', file: './festivals.js' }, { id: 'prices', title: 'Prices', file: './prices.js' }, { id: 'offer', title: 'Offer', file: './offer.js' },
   { id: 'publish', title: 'Publish', file: './publish.js' }, { id: 'health', title: 'Health', file: './health.js' },
   { id: 'messages', title: 'Messages', file: './messages.js' },
   { id: 'ideas', title: 'Suggestions', file: './ideas.js' }, { id: 'notices', title: 'Notifications', file: './notices.js' }, { id: 'numbers', title: 'Numbers', file: './numbers.js' },

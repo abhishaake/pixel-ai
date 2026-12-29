@@ -9,6 +9,7 @@ import com.av.pixel.accounts.Codes;
 import com.av.pixel.accounts.MeView;
 import com.av.pixel.exception.AuthenticationException;
 import com.av.pixel.exception.Error;
+import com.av.pixel.offers.Offers;
 import com.av.pixel.payments.CreditGrantService.Grant;
 import com.av.pixel.payments.CreditGrantService.Outcome;
 import com.av.pixel.payments.CreditGrantService.Result;
@@ -37,6 +38,7 @@ public class ApplePurchases {
     private final SandboxDays sandboxDays;
     private final CreditGrantService grants;
     private final SesEmailService mail;
+    private final Offers offers;
 
     /** After the first four the app finishes the purchase with Apple. After the other two it sends it again later. */
     public enum State { ADDED, BEFORE, USED, REFUNDED, UNKNOWN, LATER }
@@ -74,11 +76,12 @@ public class ApplePurchases {
         String id = transaction.getTransactionId();
         // First, so neither a limit nor a pack that is gone can stop a purchase that already counts
         Optional<Result> before = grants.again(Source.APPLE, id, userCode, HISTORY_SOURCE);
+        String productId = transaction.getProductId();
         if (before.isPresent()) {
+            tellOffers(userCode, productId, id, before.get());
             return taken(before.get());
         }
 
-        String productId = transaction.getProductId();
         Integer credits = packs.credits(productId);
         if (credits == null || !Type.CONSUMABLE.equals(transaction.getType())
                 || InAppOwnershipType.FAMILY_SHARED.equals(transaction.getInAppOwnershipType())) {
@@ -102,6 +105,7 @@ public class ApplePurchases {
         if (result.outcome() == Outcome.GRANTED) {
             tell(grant, isTest);
         }
+        tellOffers(userCode, productId, id, result);
         return taken(result);
     }
 
@@ -112,6 +116,18 @@ public class ApplePurchases {
                     + " order " + grant.storeTransactionId() + " credits " + grant.credits());
         } catch (RuntimeException e) {
             log.error("The mail about purchase {} was not sent: {}", grant.storeTransactionId(), e.getClass().getSimpleName());
+        }
+    }
+
+    /** Only afterwards: whether there is an offer never decides about credits, and nothing that goes wrong with it either. */
+    private void tellOffers (String userCode, String productId, String id, Result result) {
+        if (result.outcome() == Outcome.USED_BY_ANOTHER_ACCOUNT) {
+            return;
+        }
+        try {
+            offers.bought(userCode, productId, id);
+        } catch (RuntimeException e) {
+            log.error("The offer of {} could not be closed after purchase {}: {}", userCode, id, e.getClass().getSimpleName());
         }
     }
 

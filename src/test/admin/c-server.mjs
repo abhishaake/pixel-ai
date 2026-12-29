@@ -1,4 +1,4 @@
-// The addresses for suggestions, texts, switches, numbers, the funnel and fal.ai, as in D12 and funnel.md, on top of the small server of b-page.mjs.
+// The addresses for suggestions, texts, switches, special offers, numbers, the funnel and fal.ai, as in D12 and funnel.md, on top of the small server of b-page.mjs.
 import { CONTENT } from './b-page.mjs'
 
 const usual = {
@@ -27,10 +27,40 @@ export const IDEA = {
   id: 'hug-day', title: 'New: Family Hug', body: 'Hug somebody you miss.', link: 'effect:family-hug', from: Date.UTC(2027, 1, 7), to: Date.UTC(2027, 1, 14), state: 'draft', sent: 0, opened: 0, updated: 1000
 }
 
+export const BIG = 'pixel_v8_credits_1050', SMALL = 'pixel_v8_credits_285'
+const LIVE = { [BIG]: { credits: 1050, cents: 699, percent: 65 }, [SMALL]: { credits: 285, cents: 199, percent: 67 } }
+/** As OfferDesk. What is left is only a number that fits, not the real sum. */
+function offerView () {
+  const pairs = desk.offer.pairs.map(({ instead, productId, usdCents }) => {
+    const live = LIVE[instead]
+    return { instead, productId, usdCents, credits: live ? live.credits : null, normalCents: live ? live.cents : null, normalPercent: live ? live.percent : null, percent: live && usdCents !== null ? Math.round(usdCents / 10) : null,
+      problem: !live ? 'This pack is not on the live credits page' : usdCents === null ? 'The US price is missing' : null }
+  })
+  return { ...desk.offer, lowestPercent: 35, pairs }
+}
+function changeOffer (body) {
+  if (body.updated !== desk.offer.updated) throw changed()
+  const next = { ...desk.offer, ...body }
+  const wrong = []
+  if (!(next.wait >= 1 && next.wait <= 72)) wrong.push({ field: 'wait', text: 'It must be 1 to 72 hours' })
+  if (next.on && !next.pairs.length) wrong.push({ field: 'on', text: 'Add a pair first' })
+  if (next.pairs.length > 10) wrong.push({ field: 'pairs', text: 'There can be at most 10 pairs' })
+  if (body.pairs || body.on) {
+    next.pairs.forEach(({ instead, usdCents }, i) => {
+      if (!LIVE[instead]) wrong.push({ field: `pairs.${i}.instead`, text: 'This pack is not on the live credits page' })
+      if (usdCents === null && next.on) wrong.push({ field: `pairs.${i}.usdCents`, text: 'The US price is missing' })
+    })
+  }
+  problems(wrong)
+  desk.offer = { ...next, updated: ++desk.time }
+}
+
 /** push, phones (codes that have one), apple (what it says no with). lose: the next change arrives, but its answer is lost. */
 export const desk = {}
 export function startDesk () {
   Object.assign(desk, { push: true, wouldGet: 412, ideas: [], phones: ['P123'], apple: null, lose: false, before: null, sent: [], time: 5000, texts: null, textsUpdated: null, asked: [], fails: null })
+  desk.people = { problem: null, people: [], more: false, others: 0 }
+  desk.offer = { updated: null, on: false, messages: false, wait: 1, hours: 48, days: 90, pairs: [{ instead: BIG, productId: 'pixel_v8_offer_1050', usdCents: null }] }
   desk.features = { updated: null, ready: true, ideas: true, weekly: false, friend: false }
 }
 
@@ -54,6 +84,21 @@ function answerOf (method, path, values, body) {
       desk.features = { ...desk.features, ...body, updated: ++desk.time }
     }
     return { ...desk.features, push: { on: desk.push, sentToday: 312, givenUpToday: 0, waiting: 1, lastProblem: desk.apple } }
+  }
+  if (path === '/offer/people') return { ...desk.people, sent: null, later: null }
+  if (path === '/offer/messages') {
+    // As OfferMail: whoever cannot get it any more is left out
+    const count = { ready: 0, night: 0 }
+    desk.people = { ...desk.people, people: desk.people.people.map(one => {
+      if (!body.codes.includes(one.code) || !(one.state in count)) return one
+      count[one.state]++
+      return { ...one, state: 'waiting', almost: null, until: Date.now() + 48 * 3600e3 }
+    }) }
+    return { ...desk.people, sent: count.ready, later: count.night }
+  }
+  if (path === '/offer') {
+    if (method === 'PUT') changeOffer(body)
+    return offerView()
   }
   if (path === '/messages') {
     if (method === 'PUT') {
@@ -102,7 +147,7 @@ function answerOf (method, path, values, body) {
 const others = globalThis.fetch
 globalThis.fetch = async (address, options) => {
   const [path, search] = address.replace('/api/v2/admin', '').split('?')
-  if (!/^\/(suggestions|features|messages|numbers|funnel|fal)/.test(path)) return others(address, options)
+  if (!/^\/(suggestions|features|messages|offer|numbers|funnel|fal)/.test(path)) return others(address, options)
   const { method } = options, body = options.body && JSON.parse(options.body)
   const values = Object.fromEntries(new URLSearchParams(search))
   if (method === 'GET') desk.asked.push(path + (search ? '?' + search : ''))

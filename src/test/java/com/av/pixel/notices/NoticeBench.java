@@ -2,6 +2,8 @@ package com.av.pixel.notices;
 
 import com.av.pixel.accounts.Codes;
 import com.av.pixel.apple.AppleKey;
+import com.av.pixel.content.AdminLog;
+import com.av.pixel.content.ContentPublisher;
 import com.av.pixel.content.LiveContent;
 import com.av.pixel.credits.MoneyBench;
 import com.av.pixel.dao.User;
@@ -10,6 +12,10 @@ import com.av.pixel.helper.UserTokenHelper;
 import com.av.pixel.jobs.Job;
 import com.av.pixel.jobs.Job.Outcome;
 import com.av.pixel.jobs.JobStore;
+import com.av.pixel.numbers.Steps;
+import com.av.pixel.offers.OfferDesk;
+import com.av.pixel.offers.Offers;
+import com.av.pixel.payments.Packs;
 import com.av.pixel.request.v2.DeviceRequest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -155,6 +161,11 @@ public class NoticeBench implements AutoCloseable {
         public final Devices devices;
         public final Activities activities;
         public final Ideas ideas;
+        /** Its credits page decides which offers there are */
+        final ContentPublisher publisher = mock(ContentPublisher.class);
+        public final Offers offers;
+        public final OfferNotices offerNotices;
+        final OfferMail mail;
         final Messages messages;
         final NoticeWorker worker;
 
@@ -172,8 +183,11 @@ public class NoticeBench implements AutoCloseable {
             devices = new Devices(mongo, codes, outbox, notices, clock);
             activities = new Activities(mongo, jobs, notices, push, clock);
             ideas = new Ideas(mongo, features, content, devices, codes, outbox, clock);
+            offers = new Offers(mongo, codes, new OfferDesk(mongo, publisher, new Packs(mongo), new AdminLog(mongo), clock), new Steps(mongo, 600, clock), clock);
+            offerNotices = new OfferNotices(mongo, notices, features, content, offers, ideas, devices, codes, outbox, clock);
+            mail = new OfferMail(mongo, notices, features, content, offers, offerNotices, ideas, devices, codes, outbox, new AdminLog(mongo), clock);
             messages = new Messages(mongo);
-            worker = new NoticeWorker(notices, features, outbox, devices, activities, ideas, messages, push, jobs, codes, clock);
+            worker = new NoticeWorker(notices, features, outbox, devices, activities, ideas, offerNotices, messages, push, jobs, codes, clock);
         }
 
         public boolean turn () {

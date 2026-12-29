@@ -3,12 +3,17 @@ package com.av.pixel.content;
 import com.av.pixel.content.ContentPublisher.Published;
 import com.av.pixel.content.draft.Effect;
 import com.av.pixel.content.draft.HomeLayout;
+import com.av.pixel.content.draft.StorePage.Pack;
 import com.av.pixel.content.store.FolderContentStore;
 import com.av.pixel.exception.Error;
 import com.av.pixel.files.PrivateFiles;
+import com.av.pixel.offers.OfferDesk;
+import com.av.pixel.offers.OfferSettings;
+import com.av.pixel.offers.OfferSettings.Pair;
 import com.av.pixel.payments.DeviceCheck;
 import com.av.pixel.payments.PackHistory;
 import com.av.pixel.payments.Packs;
+import com.av.pixel.request.v2.OfferRequest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.mongodb.client.MongoClient;
@@ -20,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -696,6 +703,34 @@ class ContentPublisherMongoTest {
         assertTrue(serverOne.preview().errors().getFirst().contains("the page promises 151 credits, but the server gives 150"), serverOne.preview().errors()::toString);
         assertThrows(Error.class, () -> publish(serverOne, ""));
         assertEquals(150, packCredits(mongo, "p7"));
+    }
+
+    @Test
+    void whatTheLiveCreditsPageSells () {
+        assertEquals(List.of(), serverOne.livePacks());
+        packs("p7", 150);
+        assertEquals(List.of(), serverOne.livePacks(), "a draft sells nothing");
+        publish(serverOne, "");
+        packs("p8", 160);
+        assertEquals("p7", serverOne.livePacks().getFirst().getProductId());
+        assertEquals(150, serverOne.livePacks().getFirst().getCredits());
+        assertEquals(drafts.read().store().getPacks().size(), serverOne.livePacks().size());
+        assertTrue(serverOne.livePacks().stream().allMatch(pack -> pack.getUsdCents() > 0));
+    }
+
+    /** A cheap offer pack would make every effect too cheap for the 60% rule, if it counted there. */
+    @Test
+    void offerPacksDoNotCountForThePricesOfEffects () {
+        publish(serverOne, "");
+        Map<String, Integer> margins = serverOne.preview().margins();
+        OfferDesk desk = new OfferDesk(mongo, serverOne, new Packs(mongo), new AdminLog(mongo));
+        Pack normal = serverOne.livePacks().getFirst();
+        desk.save(new OfferRequest().setPairs(List.of(new Pair(normal.getProductId(), "cheap", normal.getUsdCents() - 1))));
+        mongo.updateFirst(new Query(), Update.update("pairs.0.usdCents", 1), OfferSettings.class);
+        assertEquals(normal.getCredits(), packCredits(mongo, "cheap"));
+        assertEquals(margins, serverOne.preview().margins());
+        price(50);
+        assertTrue(publish(serverOne, "").changed());
     }
 
     /** Somebody else publishes the pack with another number after we looked at the drafts. */

@@ -1,6 +1,7 @@
 package com.av.pixel.numbers;
 
 import com.av.pixel.notices.Ideas;
+import com.av.pixel.notices.OfferNotices;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
@@ -32,22 +33,24 @@ public class Events {
     static final Set<String> NAMES = Set.of(OPEN, SAVED, SHARED, CREDITS);
     static final int MOST = 10;
 
-    private static final String IDEA = "idea";
+    private static final String IDEA = "idea", OFFER = "offer";
     private static final Set<String> ABOUT_ITEMS = Set.of("ready", "failed");
     private static final FindAndModifyOptions UPSERT = FindAndModifyOptions.options().upsert(true).returnNew(true);
 
     private final MongoTemplate mongoTemplate;
     private final Ideas ideas;
+    private final OfferNotices offers;
     private final Clock clock;
 
     @Autowired
-    public Events (MongoTemplate mongoTemplate, Ideas ideas) {
-        this(mongoTemplate, ideas, Clock.systemUTC());
+    public Events (MongoTemplate mongoTemplate, Ideas ideas, OfferNotices offers) {
+        this(mongoTemplate, ideas, offers, Clock.systemUTC());
     }
 
-    Events (MongoTemplate mongoTemplate, Ideas ideas, Clock clock) {
+    Events (MongoTemplate mongoTemplate, Ideas ideas, OfferNotices offers, Clock clock) {
         this.mongoTemplate = mongoTemplate;
         this.ideas = ideas;
+        this.offers = offers;
         this.clock = clock;
     }
 
@@ -65,7 +68,8 @@ public class Events {
 
     /** Somebody tapped on a message. */
     public void opened (String userCode, String kind, String id) {
-        if (kind != null && ABOUT_ITEMS.contains(kind) || IDEA.equals(kind) && id != null && ideas.opened(userCode, id)) {
+        if (kind != null && ABOUT_ITEMS.contains(kind) || id != null && (IDEA.equals(kind) && ideas.opened(userCode, id)
+                || OFFER.equals(kind) && offers.opened(userCode, id))) {
             add(userCode, TAPPED);
         }
     }

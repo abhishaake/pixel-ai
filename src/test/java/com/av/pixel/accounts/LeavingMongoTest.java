@@ -11,6 +11,8 @@ import com.av.pixel.dao.User;
 import com.av.pixel.dto.NotificationDTO;
 import com.av.pixel.exception.AuthenticationException;
 import com.av.pixel.jobs.Job;
+import com.av.pixel.offers.Offer;
+import com.av.pixel.offers.OfferBench;
 import com.av.pixel.photos.Photo;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -34,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
 
@@ -455,6 +458,43 @@ class LeavingMongoTest {
         server.leaving.start("A1", "code");
         pass(Duration.ZERO);
         isGone("A1");
+    }
+
+    // ---- Special offers
+
+    /** What is kept about somebody who left is the same as before there were offers, and enough to give no second one. */
+    @Test
+    void whoComesBackGetsNoNewOffer () {
+        when(bench.content.livePacks()).thenReturn(OfferBench.packs());
+        bench.mongo.save(OfferBench.settings().setOn(true));
+        String anna = full("A1");
+        bench.mongo.remove(new Query(), "offer_people");
+        // The transactions that full() made have no kind, so they are no purchases
+        assertNotNull(offer(server, anna));
+        server.leaving.start(anna, null);
+        pass(Duration.ZERO);
+        assertEquals(0, bench.mongo.getCollection("offer_people").countDocuments());
+        assertEquals(Set.of("_id", "at", "_class"), bench.mongo.getCollection("left_identities").find().first().keySet());
+
+        String again = bench.user(server.signIn("p-A1", null).me());
+        assertNull(offer(server, again), "the same Apple ID");
+        server.leaving.start(again, null);
+        pass(Duration.ZERO);
+        Guest guest = bench.guest(0);
+        assertNotNull(offer(server, guest.code()), "we do not know yet who it is");
+        again = bench.user(server.signIn("p-A1", guest.token()).me());
+        assertEquals(guest.code(), again, "the guest became the account");
+        assertNull(server.offers.shown(server.codes.of(again)));
+        bench.person("p-B1", Provider.APPLE, "b@example.com");
+        assertNotNull(offer(server, bench.user(server.signIn("p-B1", null).me())), "somebody else");
+        pass(Duration.ofDays(90));
+        assertNotNull(offer(server, again));
+    }
+
+    private static Offer offer (Server server, String code) {
+        server.offers.unfinished(code, OfferBench.BIG, 7200.0);
+        server.offers.opened(code);
+        return server.offers.shown(server.codes.of(code));
     }
 
     // ---- Every table
