@@ -16,11 +16,13 @@ import com.av.pixel.content.MediaService;
 import com.av.pixel.content.SampleMaker;
 import com.av.pixel.controller.BroadcastEmailController;
 import com.av.pixel.controller.v2.AdminController;
+import com.av.pixel.controller.v2.AdminLoginController;
 import com.av.pixel.controller.v2.AdminSessionController;
 import com.av.pixel.controller.v2.ContentAdminController;
 import com.av.pixel.controller.v2.ContentToolsController;
 import com.av.pixel.controller.v2.NoticeAdminController;
 import com.av.pixel.engines.Engines;
+import com.av.pixel.exception.Error;
 import com.av.pixel.exception.ExceptionResolver;
 import com.av.pixel.notices.ApplePush;
 import com.av.pixel.notices.Devices;
@@ -56,6 +58,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.http.HttpStatus;
 
 import java.io.IOException;
 import java.net.Socket;
@@ -67,6 +71,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -92,15 +102,41 @@ class AdminPageApiMongoTest {
     private MongoTemplate mongo;
     private MovingClock clock;
     private ServletWebServerApplicationContext server;
+    private final Mailbox mail = new Mailbox();
     /** What a browser would keep */
     private final Map<String, String> cookies = new TreeMap<>();
 
     @Configuration
     @Import({BodyLimit.class, AdminPageFilter.class, WebConfig.class, AccessRuleInterceptor.class, ExceptionResolver.class, AdminPage.class, AdminLog.class,
-            ContentDrafts.class, AdminSessionController.class, ContentAdminController.class, ContentToolsController.class, AdminController.class,
+            ContentDrafts.class, AdminSessionController.class, AdminLoginController.class, ContentAdminController.class, ContentToolsController.class, AdminController.class,
             BroadcastEmailController.class, NoticeAdminController.class, Suggestions.class, Ideas.class, Outbox.class, Devices.class, Codes.class, ApplePush.class,
             Features.class, Notices.class, Messages.class, NoticeDesk.class, Numbers.class})
     static class Parts {
+    }
+
+    /** Keeps what would be sent */
+    private static class Mailbox extends AdminMail {
+
+        final List<String> all = new CopyOnWriteArrayList<>();
+        volatile boolean isBroken;
+
+        Mailbox () {
+            super(null);
+        }
+
+        @Override
+        public void send (String to, String subject, String html) {
+            if (isBroken) {
+                throw new Error(HttpStatus.BAD_GATEWAY, "Email could not be sent. Please try again later.");
+            }
+            all.add(to + "|" + subject + "|" + html);
+        }
+
+        String code () {
+            Matcher found = Pattern.compile("<b>(\\d{6})</b>").matcher(all.getLast());
+            assertTrue(found.find(), all.getLast());
+            return found.group(1);
+        }
     }
 
     private record Answer (int status, Map<String, List<String>> headers, String text) {
@@ -156,7 +192,8 @@ class AdminPageApiMongoTest {
                     GenericApplicationContext context = (GenericApplicationContext) start;
                     context.registerBean(MongoTemplate.class, () -> mongo);
                     context.registerBean(AdminSessions.class, () -> new AdminSessions(mongo, context.getBean(AdminPage.class), clock));
-                    context.registerBean(AdminGoogle.class, () -> new AdminGoogle(context.getBean(AdminPage.class), GoogleStandIn.keys(), clock));
+                    context.registerBean(AdminMail.class, () -> mail);
+                    context.registerBean(AdminLogin.class, () -> new AdminLogin(mongo, context.getBean(AdminPage.class), mail, context.getBean(AdminLog.class), clock));
                     context.registerBean(ContentConfig.class, () -> new ContentConfig(null, "folder", "test", folder.toString(), "", ""));
                     context.registerBean(Engines.class, () -> new Engines(List.of()));
                     add(context, Ffmpeg.class);
@@ -178,7 +215,12 @@ class AdminPageApiMongoTest {
 
     /** @param headers written as "Name: value" */
     private Answer raw (String method, String address, String body, List<String> headers) throws IOException {
-        byte[] bytes = body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
+        return raw(method, address, body, headers, body == null ? "" : body);
+    }
+
+    /** @param sent goes out as it is, when the headers already say what it is */
+    private Answer raw (String method, String address, String body, List<String> headers, String sent) throws IOException {
+        byte[] bytes = sent.getBytes(StandardCharsets.UTF_8);
         StringBuilder head = new StringBuilder(method + " " + address + " HTTP/1.0\r\n");
         headers.forEach(line -> head.append(line).append("\r\n"));
         if (body != null) {
@@ -224,9 +266,37 @@ class AdminPageApiMongoTest {
         return answer;
     }
 
+    private static final String PASSWORD = "correct horse battery";
+    private static final String LOGIN = "/api/v2/admin/login/";
+
+    /** As tools/admin-login.sh asks */
+    private Answer box (String what, String text, String... more) throws IOException {
+        List<String> headers = new ArrayList<>(List.of("Host: localhost:8080", "X-Admin-Key: " + ADMIN_KEY, "Content-Type: text/plain; charset=utf-8",
+                "Content-Length: " + text.getBytes(StandardCharsets.UTF_8).length));
+        headers.addAll(List.of(more));
+        return raw("POST", LOGIN + what, null, headers, text);
+    }
+
+    private Answer type (String email, String password) throws IOException {
+        return page("POST", SESSION, JSON.writeValueAsString(Map.of("email", email, "password", password)));
+    }
+
+    private Answer typeCode (String code) throws IOException {
+        return page("POST", SESSION, JSON.writeValueAsString(Map.of("code", code)));
+    }
+
+    private static String other (String code) {
+        return code.startsWith("1") ? "2" + code.substring(1) : "1" + code.substring(1);
+    }
+
     private Answer signIn () throws Exception {
-        String nonce = page("GET", SESSION, null).data().get("nonce").asText();
-        return page("POST", SESSION, "{\"idToken\":\"" + GoogleStandIn.token(nonce, c -> { }) + "\"}");
+        if (!page("GET", SESSION, null).data().get("ready").asBoolean()) {
+            assertEquals(200, box("password", PASSWORD).status());
+            mongo.remove(new Query(), AdminLogEntry.class);
+        }
+        Answer sent = type("owner@gmail.com", PASSWORD);
+        assertEquals(200, sent.status(), sent.text());
+        return typeCode(mail.code());
     }
 
     private static void assertRefused (int status, String message, Answer answer) throws IOException {
@@ -238,22 +308,27 @@ class AdminPageApiMongoTest {
     }
 
     @Test
-    void signInWithGoogleAndOut () throws Exception {
-        start(AdminPageTest.GOOGLE, "content.channel=test");
-        Answer first = page("GET", SESSION, null);
-        assertEquals(200, first.status());
-        assertFalse(first.data().get("signedIn").asBoolean());
-        assertFalse(first.data().get("local").asBoolean());
-        assertEquals("page-client", first.data().get("clientId").asText());
-        String cookie = first.header("Set-Cookie");
+    void signInAndOut () throws Exception {
+        start(AdminPageTest.WEB, "content.channel=test");
+        assertEquals(JSON.readTree("{\"signedIn\":false,\"local\":false,\"ready\":false,\"codeSent\":false}"), page("GET", SESSION, null).data());
+        assertEquals(409, type("owner@gmail.com", PASSWORD).status(), "no password yet");
+        assertEquals(200, box("password", PASSWORD).status());
+        assertTrue(page("GET", SESSION, null).data().get("ready").asBoolean());
+
+        Answer sent = type(" Owner@Gmail.com ", PASSWORD);
+        assertEquals(JSON.readTree("{\"signedIn\":false,\"codeSent\":true}"), sent.data());
+        String cookie = sent.header("Set-Cookie");
         for (String part : new String[]{"admin-start=", "HttpOnly", "Secure", "SameSite=Strict", "Path=/api/v2/admin", "Max-Age=600"}) {
             assertTrue(cookie.contains(part), cookie);
         }
-        String nonce = first.data().get("nonce").asText();
-        assertFalse(cookie.contains(nonce), "Google and the page see only the hash");
-        assertEquals(nonce, page("GET", SESSION, null).data().get("nonce").asText(), "a second tab does not disturb the first");
+        assertRefused(401, "admin", page("GET", DRAFTS, null));
+        assertTrue(mail.all.getLast().startsWith("owner@gmail.com|"));
+        String code = mail.code();
+        assertFalse(sent.text().contains(code));
+        assertFalse(mongo.getCollection("admin_codes").find().first().toJson().contains(code));
+        assertFalse(mongo.getCollection("admin_password").find().first().toJson().contains(PASSWORD));
 
-        Answer in = page("POST", SESSION, "{\"idToken\":\"" + GoogleStandIn.token(nonce, c -> { }) + "\"}");
+        Answer in = typeCode(" " + code.substring(0, 3) + " " + code.substring(3) + " ");
         assertEquals(200, in.status(), in.text());
         JsonNode data = in.data();
         assertTrue(data.get("signedIn").asBoolean());
@@ -268,7 +343,8 @@ class AdminPageApiMongoTest {
         for (String part : new String[]{"admin=", "HttpOnly", "Secure", "SameSite=Strict", "Path=/api/v2/admin", "Max-Age=43200"}) {
             assertTrue(cookie.contains(part), cookie);
         }
-        assertFalse(cookies.containsKey("admin-start"), "a token works once");
+        assertFalse(cookies.containsKey("admin-start"), "a code works once");
+        assertEquals(0, mongo.getCollection("admin_codes").countDocuments());
 
         List<AdminSession> sessions = mongo.findAll(AdminSession.class);
         assertEquals(1, sessions.size());
@@ -282,33 +358,205 @@ class AdminPageApiMongoTest {
         assertEquals(0, mongo.findAll(AdminSession.class).size());
         assertTrue(page("DELETE", SESSION, null).data().asBoolean(), "works without a session too");
         assertRefused(401, "admin", page("GET", DRAFTS, null));
-        assertEquals(List.of("owner@gmail.com sign in", "owner@gmail.com sign out"),
+        assertEquals(List.of("key unlock admin page", "key set admin password", "owner@gmail.com sign in", "owner@gmail.com sign out"),
                 mongo.findAll(AdminLogEntry.class).stream().map(line -> line.getWho() + " " + line.getAction()).toList());
     }
 
     @Test
-    void aWrongTokenOpensNothing () throws Exception {
-        start(AdminPageTest.GOOGLE);
-        String nonce = page("GET", SESSION, null).data().get("nonce").asText();
-        assertEquals(403, page("POST", SESSION, "{\"idToken\":\"" + GoogleStandIn.token("other", c -> { }) + "\"}").status());
-        assertEquals(403, page("POST", SESSION, "{\"idToken\":\"" + GoogleStandIn.token(nonce, c -> c.audience("app-one")) + "\"}").status());
-        assertEquals(403, page("POST", SESSION, "{\"local\":true}").status());
-        String good = "{\"idToken\":\"" + GoogleStandIn.token(nonce, c -> { }) + "\"}";
+    void threeWrongTriesLockItUntilSomebodyOnTheServerOpensIt () throws Exception {
+        start(AdminPageTest.WEB);
+        assertEquals(200, box("password", PASSWORD).status());
+        Answer first = type("owner@gmail.com", "wrong");
+        assertEquals(403, first.status());
+        assertTrue(first.text().contains("2 tries are left"), first.text());
+        assertEquals(200, type("owner@gmail.com", PASSWORD).status(), "right, but it does not make the wrong one good again");
+        String code = mail.code();
+        Answer second = typeCode(other(code));
+        assertTrue(second.status() == 403 && second.text().contains("1 try is left"), second.text());
+        assertEquals(423, typeCode(other(code)).status(), "codes and passwords are counted together");
+        assertEquals(423, typeCode(code).status(), "now the right one does not help either");
+        assertEquals(423, type("owner@gmail.com", PASSWORD).status());
+        clock.add(Duration.ofDays(90));
+        assertEquals(423, type("owner@gmail.com", PASSWORD).status(), "time does not open it");
+        for (int i = 0; i < 100 && mail.all.size() < 2; i++) {
+            Thread.sleep(20);
+        }
+        assertEquals(2, mail.all.size(), "one mail about the lock");
+        assertTrue(mail.all.getLast().startsWith("owner@gmail.com|The Pixel AI admin page is locked"));
+        start(AdminPageTest.WEB);
+        assertEquals(423, type("owner@gmail.com", PASSWORD).status(), "nor a restart");
+
+        assertEquals(200, box("unlock", "").status());
+        assertEquals(200, signIn().status(), "the password is still the same");
+        assertEquals(0, mongo.getCollection("admin_tries").countDocuments(), "a full sign-in begins at zero");
+        assertEquals(1, mongo.findAll(AdminLogEntry.class).stream().filter(line -> line.getAction().equals("admin page locked")).count());
+    }
+
+    @Test
+    void aStrangerLearnsNothing () throws Exception {
+        start(AdminPageTest.WEB);
+        box("password", PASSWORD);
+        for (String email : new String[]{"owner@gmail.com", "nobody@gmail.com"}) {
+            assertEquals(List.of(403, 403, 423, 423), Stream.of(1, 2, 3, 4).map(i -> {
+                try {
+                    return type(email, i == 4 ? PASSWORD : "wrong").status();
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            }).toList(), email);
+        }
+        assertEquals(1, mongo.getCollection("admin_tries").countDocuments(new org.bson.Document("ends", new org.bson.Document("$exists", true))), "only strangers are forgotten");
+        assertFalse(mongo.getCollection("admin_tries").find().first().toJson().contains("gmail"));
+        assertEquals(403, type("", "wrong").status());
+        assertEquals(403, type("x", "y".repeat(5000)).status());
+        assertEquals(429, type("owner2@gmail.com", "wrong").status(), "10 wrong ones from one place");
+    }
+
+    @Test
+    void manyAtOnceGetNoMoreThanThreeTries () throws Exception {
+        start(AdminPageTest.WEB);
+        box("password", PASSWORD);
+        type("owner@gmail.com", PASSWORD);
+        String wrong = other(mail.code());
+        List<Integer> answers = new ArrayList<>();
+        try (ExecutorService many = Executors.newFixedThreadPool(9)) {
+            List<Future<Answer>> all = new ArrayList<>();
+            for (int i = 0; i < 9; i++) {
+                all.add(many.submit(() -> raw("POST", SESSION, "{\"code\":\"" + wrong + "\"}", headers("proxy:8080", ORIGIN))));
+            }
+            for (Future<Answer> one : all) {
+                answers.add(one.get().status());
+            }
+        }
+        assertEquals(2, answers.stream().filter(status -> status == 403).count(), answers.toString());
+        assertEquals(7, answers.stream().filter(status -> status == 423).count(), answers.toString());
+    }
+
+    @Test
+    void aCodeWorksOnceForTenMinutesAndOnlyInItsBrowser () throws Exception {
+        start(AdminPageTest.WEB);
+        box("password", PASSWORD);
+        type("owner@gmail.com", PASSWORD);
+        String code = mail.code();
+        String mine = cookies.remove("admin-start");
+        assertEquals(410, typeCode(code).status(), "without what the browser keeps");
+        cookies.put("admin-start", "x".repeat(43));
+        assertEquals(410, typeCode(code).status());
+        cookies.put("admin-start", mine);
+        assertEquals(200, typeCode(code).status());
+        cookies.put("admin-start", mine);
+        assertEquals(410, typeCode(code).status(), "a second time");
+
+        type("owner@gmail.com", PASSWORD);
+        clock.add(Duration.ofMinutes(10));
+        assertEquals(410, typeCode(mail.code()).status());
+        type("owner@gmail.com", PASSWORD);
+        start(AdminPageTest.WEB, "admin.emails=second@example.com");
+        assertEquals(410, typeCode(mail.code()).status(), "taken off the list meanwhile");
+        assertEquals(1, mongo.findAll(AdminSession.class).size());
+    }
+
+    @Test
+    void aCodeFromAnEarlierMailIsNoWrongTry () throws Exception {
+        start(AdminPageTest.WEB);
+        box("password", PASSWORD);
+        type("owner@gmail.com", PASSWORD);
+        String first = mail.code();
+        assertTrue(page("GET", SESSION, null).data().get("codeSent").asBoolean(), "the page may be opened again meanwhile");
+        do {
+            type("owner@gmail.com", PASSWORD);
+        } while (mail.code().equals(first));
+        for (int i = 0; i < 5; i++) {
+            Answer early = typeCode(first);
+            assertTrue(early.status() == 409 && early.text().contains("earlier mail"), early.text());
+        }
+        assertEquals(200, typeCode(mail.code()).status());
+        assertEquals(410, typeCode(first).status());
+    }
+
+    @Test
+    void aSignInDoesNotShowWhoseAddressItWas () throws Exception {
+        start(AdminPageTest.WEB, "admin.emails=owner@gmail.com,second@example.com");
+        box("password", PASSWORD);
+        for (String email : new String[]{"owner@gmail.com", "nobody@gmail.com", "second@example.com"}) {
+            assertTrue(type(email, "wrong").text().contains("2 tries"));
+        }
+        assertEquals(200, signIn().status());
+        assertTrue(type("owner@gmail.com", "wrong").text().contains("2 tries"));
+        assertTrue(type("nobody@gmail.com", "wrong").text().contains("2 tries"));
+        assertTrue(type("second@example.com", "wrong").text().contains("1 try is"), "other people of the page keep their count");
+    }
+
+    @Test
+    void oneHomeCannotUseItsManyIpv6Addresses () throws Exception {
+        start(AdminPageTest.WEB);
+        box("password", PASSWORD);
+        List<Integer> answers = new ArrayList<>();
+        for (int i = 0; i < 21; i++) {
+            List<String> headers = headers("proxy:8080", ORIGIN);
+            headers.add("X-Forwarded-For: 2001:db8:1:" + Integer.toHexString(i) + "::5");
+            answers.add(raw("POST", SESSION, "{\"email\":\"n" + i + "@x.com\",\"password\":\"" + "y".repeat(80) + "\"}", headers).status());
+        }
+        assertEquals(20, answers.stream().filter(status -> status == 403).count(), answers.toString());
+        assertEquals(429, answers.getLast());
+    }
+
+    @Test
+    void aMailThatDoesNotGoOutCostsNoTry () throws Exception {
+        start(AdminPageTest.WEB);
+        box("password", PASSWORD);
+        mail.isBroken = true;
+        for (int i = 0; i < 12; i++) {
+            assertEquals(502, type("owner@gmail.com", PASSWORD).status());
+        }
+        assertEquals(0, mongo.getCollection("admin_codes").countDocuments());
+        mail.isBroken = false;
+        assertEquals(200, signIn().status());
+    }
+
+    @Test
+    void onlyTheServerItselfSetsThePassword () throws Exception {
+        start(AdminPageTest.WEB);
+        for (String trace : new String[]{"X-Forwarded-For: 1.2.3.4", "Forwarded: for=1.2.3.4", "X-Real-IP: 1.2.3.4", "Via: 1.1 proxy"}) {
+            assertEquals(404, box("password", PASSWORD, trace).status(), trace);
+            assertEquals(404, box("unlock", "", trace).status(), trace);
+        }
+        List<String> outside = List.of("Host: api.example.com", "X-Admin-Key: " + ADMIN_KEY, "Content-Type: text/plain", "Content-Length: 0");
+        assertEquals(404, raw("POST", LOGIN + "unlock", null, outside).status());
+        for (String key : new String[]{"X-Admin-Key: wrong", "X-Admin: 1"}) {
+            assertNotEquals(200, raw("POST", LOGIN + "unlock", null, List.of("Host: localhost", key, "Content-Length: 0")).status());
+        }
+        assertEquals(400, box("password", "too short").status());
+        assertEquals(400, box("password", "ü".repeat(40)).status());
+        assertFalse(page("GET", SESSION, null).data().get("ready").asBoolean());
+
+        assertEquals(200, signIn().status());
+        assertEquals(404, page("POST", LOGIN + "unlock", null).status(), "a session is not enough");
+        assertEquals(200, box("password", "Ein neues Passwört").status());
+        assertRefused(401, "admin", page("GET", DRAFTS, null));
+        assertEquals(403, type("owner@gmail.com", PASSWORD).status());
+        assertEquals(200, type("owner@gmail.com", "Ein neues Passwört").status());
+    }
+
+    @Test
+    void signingInMustComeFromThePage () throws Exception {
+        start(AdminPageTest.WEB);
+        box("password", PASSWORD);
+        String good = JSON.writeValueAsString(Map.of("email", "owner@gmail.com", "password", PASSWORD));
         assertRefused(403, "origin", raw("POST", SESSION, good, headers("proxy", "https://evil.example.com")));
         List<String> without = headers("proxy", ORIGIN);
         without.remove("X-Admin: 1");
         assertRefused(403, "origin", raw("POST", SESSION, good, without));
         assertRefused(403, "origin", raw("DELETE", SESSION, null, without));
+        assertEquals(400, page("POST", SESSION, "{\"local\":true}").status());
+        assertEquals(400, page("POST", SESSION, "{}").status());
+        assertEquals(List.of(), mail.all);
         assertEquals(0, mongo.findAll(AdminSession.class).size());
-        for (int i = 0; i < 7; i++) {
-            assertEquals(403, page("POST", SESSION, "{}").status());
-        }
-        assertEquals(429, page("POST", SESSION, good).status());
     }
 
     @Test
     void aSessionThatIsOverIsRefused () throws Exception {
-        start(AdminPageTest.GOOGLE);
+        start(AdminPageTest.WEB);
         assertEquals(200, signIn().status());
         clock.add(Duration.ofMinutes(119));
         assertEquals(200, page("GET", DRAFTS, null).status());
@@ -330,18 +578,18 @@ class AdminPageApiMongoTest {
 
     @Test
     void whoIsTakenOffTheListIsOutAtOnce () throws Exception {
-        start(AdminPageTest.GOOGLE);
+        start(AdminPageTest.WEB);
         assertEquals(200, signIn().status());
-        start(AdminPageTest.GOOGLE);
+        start(AdminPageTest.WEB);
         assertEquals(200, page("GET", DRAFTS, null).status(), "a restart signs nobody out");
-        start(AdminPageTest.GOOGLE, "admin.emails=second@example.com");
+        start(AdminPageTest.WEB, "admin.emails=second@example.com");
         assertRefused(401, "admin", page("GET", DRAFTS, null));
         assertEquals(0, mongo.findAll(AdminSession.class).size());
     }
 
     @Test
     void aChangeMustComeFromThePage () throws Exception {
-        start(AdminPageTest.GOOGLE);
+        start(AdminPageTest.WEB);
         signIn();
         String body = "{\"effects\":[{\"id\":\"one\"}]}";
         assertRefused(403, "origin", raw("PUT", DRAFTS, body, headers("proxy", null)));
@@ -362,7 +610,7 @@ class AdminPageApiMongoTest {
 
     @Test
     void someAddressesNeedTheKey () throws Exception {
-        start(AdminPageTest.GOOGLE);
+        start(AdminPageTest.WEB);
         signIn();
         assertEquals(200, page("PUT", DRAFTS, "{\"effects\":[{\"id\":\"one\"}]}").status());
         for (String address : new String[]{"/api/v2/admin/sign-out-everyone", "/api/v1/email/broadcast", "/api/v2/admin/content/effects/one/approve?recipe=x"}) {
@@ -391,7 +639,7 @@ class AdminPageApiMongoTest {
 
     @Test
     void theFilesOfThePage () throws Exception {
-        start(AdminPageTest.GOOGLE);
+        start(AdminPageTest.WEB);
         Answer moved = page("GET", "/admin", null);
         assertEquals(302, moved.status());
         assertEquals("/admin/", moved.header("Location"));
@@ -409,11 +657,8 @@ class AdminPageApiMongoTest {
         Answer signIn = page("GET", "/admin/sign-in.html", null);
         assertEquals("<p>sign in</p>", signIn.text());
         assertHeaders(signIn);
-        assertEquals("strict-origin-when-cross-origin", signIn.header("Referrer-Policy"));
-        assertEquals("default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; "
-                + "connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self'; base-uri 'none'; form-action 'none'; "
-                + "frame-ancestors 'none'", signIn.header("Content-Security-Policy"));
-        assertNull(signIn.header("Cross-Origin-Opener-Policy"), "it would break Google's window");
+        assertEquals("same-origin", signIn.header("Referrer-Policy"));
+        assertEquals(page("GET", "/admin/", null).header("Content-Security-Policy"), signIn.header("Content-Security-Policy"));
 
         assertHeaders(page("GET", SESSION, null));
         assertHeaders(page("GET", DRAFTS, null));
@@ -445,7 +690,7 @@ class AdminPageApiMongoTest {
         for (String wrong : new String[]{"{\"local\":true}", "{\"local\":true,\"code\":\"\"}", "{\"local\":true,\"code\":\"" + code + "x\"}"}) {
             assertRefused(403, "code", raw("POST", SESSION, wrong, headers(host, here)));
         }
-        assertEquals(400, raw("POST", SESSION, "{\"idToken\":\"x\"}", headers(host, here)).status());
+        assertEquals(400, raw("POST", SESSION, "{\"password\":\"x\"}", headers(host, here)).status());
         for (String trace : new String[]{"X-Forwarded-For: 127.0.0.1", "Forwarded: for=127.0.0.1"}) {
             List<String> headers = headers(host, here);
             headers.add(trace);
@@ -468,14 +713,14 @@ class AdminPageApiMongoTest {
         assertEquals(404, raw("GET", DRAFTS, null, forwarded).status());
         assertEquals(404, raw("GET", DRAFTS, null, headers("api.example.com", null)).status());
 
-        // The same database with a server that asks Google: the easy session is worth nothing there
-        start(AdminPageTest.GOOGLE);
+        // The same database with a server that asks for a password: the easy session is worth nothing there
+        start(AdminPageTest.WEB);
         assertRefused(401, "admin", page("GET", DRAFTS, null));
     }
 
     @Test
     void whatThePageReadItCanSave () throws Exception {
-        start(AdminPageTest.GOOGLE);
+        start(AdminPageTest.WEB);
         signIn();
         JsonNode saved = page("PUT", DRAFTS, "{\"effects\":[{\"id\":\"one\",\"title\":\"One\"}],\"home\":{\"groups\":[]}}").data();
         assertEquals("[{\"part\":\"effects\",\"id\":\"one\"},{\"part\":\"home\",\"id\":\"home\"}]", saved.get("saved").toString());
@@ -504,7 +749,7 @@ class AdminPageApiMongoTest {
 
     @Test
     void oldSessionsRemoveThemselves () throws Exception {
-        start(AdminPageTest.GOOGLE);
+        start(AdminPageTest.WEB);
         String indexes = mongo.indexOps(AdminSession.class).getIndexInfo().toString();
         assertTrue(indexes.contains("ends_expires") && indexes.contains("PT0S"), indexes);
         assertTrue(mongo.indexOps(AdminLogEntry.class).getIndexInfo().toString().contains("at_-1"));
@@ -513,7 +758,7 @@ class AdminPageApiMongoTest {
     /** Ideas, texts, switches and numbers: whoever is signed in may do it, and the record says who it was. */
     @Test
     void thePageWritesMessagesToo () throws Exception {
-        start(AdminPageTest.GOOGLE);
+        start(AdminPageTest.WEB);
         String idea = "/api/v2/admin/suggestions/diwali-2027";
         assertRefused(401, "admin", page("GET", "/api/v2/admin/suggestions", null));
         assertRefused(401, "admin", page("PUT", "/api/v2/admin/features", "{\"weekly\":true}"));

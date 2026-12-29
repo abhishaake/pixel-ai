@@ -24,17 +24,11 @@ public class AdminPageFilter extends OncePerRequestFilter {
     private static final String PAGE = "/admin";
     private static final String ADDRESSES = "/api/v2/admin";
     private static final String SESSION = ADDRESSES + "/session";
-    private static final String SIGN_IN = PAGE + "/sign-in.html";
 
     /** Nothing from outside, no text that becomes a script, and no other website around it */
     static final String POLICY = String.join("; ", "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' blob:",
             "media-src 'self' blob:", "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
             "require-trusted-types-for 'script'", "trusted-types 'none'");
-
-    /** Only here may a script of Google run, so it never sees the rest of the page. */
-    static final String SIGN_IN_POLICY = String.join("; ", "default-src 'none'", "script-src 'self' https://accounts.google.com/gsi/client",
-            "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "connect-src 'self' https://accounts.google.com/gsi/",
-            "frame-src https://accounts.google.com/gsi/", "img-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'");
 
     private final AdminPage page;
 
@@ -57,9 +51,8 @@ public class AdminPageFilter extends OncePerRequestFilter {
         response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
         response.setHeader("X-Robots-Tag", "noindex");
         if (file) {
-            boolean signIn = address.equals(SIGN_IN);
-            response.setHeader("Referrer-Policy", signIn ? "strict-origin-when-cross-origin" : "same-origin");
-            response.setHeader("Content-Security-Policy", signIn ? SIGN_IN_POLICY : POLICY);
+            response.setHeader("Referrer-Policy", "same-origin");
+            response.setHeader("Content-Security-Policy", POLICY);
         }
         if (address.equals(PAGE)) {
             // Written by hand, because behind a proxy Tomcat would put a wrong host in front.

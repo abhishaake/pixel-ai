@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Whether there is an admin page, who may enter and from where. Off until client id, emails and address are all set.
- * With local sign-in it is only there for this computer, and nobody needs Google.
+ * Whether there is an admin page, who may enter and from where. Off until emails and address are set.
+ * With local sign-in it is only there for this computer, and nobody needs a password.
  */
 @Component
 @Slf4j
@@ -42,7 +42,6 @@ public class AdminPage {
     private static final Pattern THIS_COMPUTER = Pattern.compile("(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?");
 
     private final boolean local;
-    private final String clientId;
     private final Set<String> emails;
     /** Null while the page is off, and with local sign-in */
     private final String origin;
@@ -52,27 +51,22 @@ public class AdminPage {
 
     public AdminPage (Environment settings) {
         this.local = settings.getProperty("admin.local-sign-in", Boolean.class, false);
-        this.clientId = settings.getProperty("admin.google-client-id", "").trim();
         this.emails = list(settings.getProperty("admin.emails", "")).stream().map(IdentityVerifier::normalise)
                 .filter(email -> email.contains("@")).collect(Collectors.toUnmodifiableSet());
         this.testsPerDayMicros = Math.max(0, settings.getProperty("admin.tests-per-day-usd", BigDecimal.class, BigDecimal.ZERO)
                 .movePointRight(6).longValue());
 
-        if (!clientId.isEmpty() && list(settings.getProperty("google.sign-in.client-ids", "")).contains(clientId)) {
-            throw new IllegalStateException("admin.google-client-id must not be one of google.sign-in.client-ids. The admin page needs its own");
-        }
         if (local && !(ContentConfig.TEST.equals(settings.getProperty("content.channel", ContentConfig.TEST))
                 && "folder".equals(settings.getProperty("content.store")))) {
             throw new IllegalStateException("admin.local-sign-in needs content.channel test and content.store folder. It is only for trying things out");
         }
 
         String address = origin(settings.getProperty("admin.page-url", ""));
-        String missing = clientId.isEmpty() ? "admin.google-client-id is empty" : emails.isEmpty() ? "admin.emails has no address"
-                : address == null ? "admin.page-url must look like https://host" : null;
+        String missing = emails.isEmpty() ? "admin.emails has no address" : address == null ? "admin.page-url must look like https://host" : null;
         this.origin = local || missing != null ? null : address;
         this.localCode = local ? newCode() : null;
         if (local) {
-            log.warn("The admin page is on, without Google, for this computer only. The code for signing in is {}", localCode);
+            log.warn("The admin page is on, without a password, for this computer only. The code for signing in is {}", localCode);
         } else if (missing == null) {
             log.info("The admin page is on");
         } else {
@@ -99,8 +93,9 @@ public class AdminPage {
         return new SecureRandom().ints(12, 0, CODE_LETTERS.length()).mapToObj(i -> CODE_LETTERS.substring(i, i + 1)).collect(Collectors.joining());
     }
 
-    public String clientId () {
-        return clientId;
+    /** Not only for this computer. */
+    boolean isOpenToTheWeb () {
+        return origin != null;
     }
 
     /** The most that tests of effects may cost in one day. 0 means none. */
@@ -129,11 +124,11 @@ public class AdminPage {
     }
 
     /** A proxy on this computer would make the whole world look local. Most leave traces, and for the others there is the code. */
-    private static boolean isFromHere (HttpServletRequest request) {
+    public static boolean isFromHere (HttpServletRequest request) {
         String host = request.getHeader(HttpHeaders.HOST);
         return isThisComputer(request.getRemoteAddr()) && host != null && THIS_COMPUTER.matcher(host).matches()
                 && Collections.list(request.getHeaderNames()).stream().map(name -> name.toLowerCase(Locale.ROOT))
-                .noneMatch(name -> name.equals("forwarded") || name.startsWith("x-forwarded-"));
+                .noneMatch(name -> name.equals("forwarded") || name.equals("via") || name.equals("x-real-ip") || name.startsWith("x-forwarded-"));
     }
 
     private static boolean isThisComputer (String address) {

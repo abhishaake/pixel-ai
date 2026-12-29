@@ -12,8 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AdminPageTest {
 
-    static final String[] GOOGLE = {"admin.google-client-id=page-client", "admin.emails=owner@gmail.com, Second@Example.com ,", "admin.page-url=https://api.example.com",
-            "google.sign-in.client-ids=app-one,app-two", "content.channel=live"};
+    static final String[] WEB = {"admin.emails=owner@gmail.com, Second@Example.com ,", "admin.page-url=https://api.example.com",
+            "content.channel=live"};
     static final String[] LOCAL = {"admin.local-sign-in=true", "content.channel=test", "content.store=folder"};
 
     static AdminPage page (String[] good, String... changed) {
@@ -37,12 +37,12 @@ class AdminPageTest {
     @Test
     void isOffUntilEverythingIsSet () {
         MockHttpServletRequest request = request("api.example.com", "https://api.example.com");
-        assertTrue(page(GOOGLE).isOn(request));
+        assertTrue(page(WEB).isOn(request));
         assertFalse(page(new String[0]).isOn(request));
-        for (String missing : new String[]{"admin.google-client-id=", "admin.google-client-id= ", "admin.emails=", "admin.emails= , ", "admin.emails=local", "admin.page-url=",
+        for (String missing : new String[]{"admin.emails=", "admin.emails= , ", "admin.emails=local", "admin.page-url=",
                 "admin.page-url=http://api.example.com", "admin.page-url=api.example.com", "admin.page-url=https://api.example.com/admin",
                 "admin.page-url=https://a@api.example.com", "admin.page-url=https://", "admin.page-url=https://a b"}) {
-            AdminPage page = page(GOOGLE, missing);
+            AdminPage page = page(WEB, missing);
             assertFalse(page.isOn(request), missing);
             assertFalse(page.isFromPage(request), missing);
             assertFalse(page.mayEnter("owner@gmail.com"), missing);
@@ -51,7 +51,7 @@ class AdminPageTest {
 
     @Test
     void onlyTheListMayEnter () {
-        AdminPage page = page(GOOGLE);
+        AdminPage page = page(WEB);
         assertTrue(page.mayEnter("owner@gmail.com"));
         assertTrue(page.mayEnter("second@example.com"));
         for (String other : new String[]{"", "local", "key", "other@gmail.com", "owner@gmail.com.example.com"}) {
@@ -61,7 +61,7 @@ class AdminPageTest {
 
     @Test
     void theOriginMustBeExactlyOurs () {
-        AdminPage page = page(GOOGLE, "admin.page-url=https://API.example.com:443/");
+        AdminPage page = page(WEB, "admin.page-url=https://API.example.com:443/");
         assertTrue(page.isFromPage(request("behind-a-proxy:8080", "https://api.example.com")));
         for (String other : new String[]{"https://api.example.com.evil.com", "http://api.example.com", "https://api.example.com:8443", "null", ""}) {
             assertFalse(page.isFromPage(request("api.example.com", other)), other);
@@ -69,12 +69,7 @@ class AdminPageTest {
         MockHttpServletRequest without = request("api.example.com", "https://api.example.com");
         without.removeHeader("X-Admin");
         assertFalse(page.isFromPage(without));
-        assertTrue(page(GOOGLE, "admin.page-url=https://a.example.com:8443").isFromPage(request("x", "https://a.example.com:8443")));
-    }
-
-    @Test
-    void thePageNeedsAnIdOfItsOwn () {
-        assertThrows(IllegalStateException.class, () -> page(GOOGLE, "admin.google-client-id=app-two"));
+        assertTrue(page(WEB, "admin.page-url=https://a.example.com:8443").isFromPage(request("x", "https://a.example.com:8443")));
     }
 
     @Test
@@ -117,15 +112,15 @@ class AdminPageTest {
         assertTrue(page.isLocalCode(" " + page.localCode().toUpperCase() + " "));
         assertFalse(page.isLocalCode(null));
         assertFalse(page.isLocalCode(page(LOCAL).localCode()), "another one after each start");
-        assertFalse(page(GOOGLE).isLocalCode(page(GOOGLE).localCode()));
+        assertFalse(page(WEB).isLocalCode(page(WEB).localCode()));
         // A session that began with Google does not open a server that works without it, and the other way round
         assertFalse(page(LOCAL, "admin.emails=owner@gmail.com").mayEnter("owner@gmail.com"));
     }
 
     @Test
     void testsCostNothingUntilSomebodySetsIt () {
-        assertEquals(0, page(GOOGLE).testsPerDayMicros());
-        assertEquals(0, page(GOOGLE, "admin.tests-per-day-usd=-3").testsPerDayMicros());
-        assertEquals(2_500_000, page(GOOGLE, "admin.tests-per-day-usd=2.5").testsPerDayMicros());
+        assertEquals(0, page(WEB).testsPerDayMicros());
+        assertEquals(0, page(WEB, "admin.tests-per-day-usd=-3").testsPerDayMicros());
+        assertEquals(2_500_000, page(WEB, "admin.tests-per-day-usd=2.5").testsPerDayMicros());
     }
 }

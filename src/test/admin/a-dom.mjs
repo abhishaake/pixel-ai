@@ -132,6 +132,7 @@ class Element extends Node {
       this.dispatchEvent(new Event('change', { bubbles: true }))
     }
     this.dispatchEvent(new Event('click', { bubbles: true }))
+    if (this.localName === 'button' && this.type === 'submit') this.closest('form')?.dispatchEvent(new Event('submit'))
   }
 
   /** As if somebody typed it. */

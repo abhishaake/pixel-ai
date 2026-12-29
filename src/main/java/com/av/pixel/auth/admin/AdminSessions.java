@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 public class AdminSessions {
 
     static final String COOKIE = "admin";
-    /** Ties a sign-in at Google to the browser that asked for it. */
+    /** Ties the code from the mail to the browser where the password was typed. */
     static final String START = "admin-start";
     private static final String PATH = "/api/v2/admin";
     private static final Pattern RANDOM = Pattern.compile("[A-Za-z0-9_-]{43}");
@@ -110,22 +110,17 @@ public class AdminSessions {
         return session;
     }
 
-    /**
-     * Begins a sign-in at Google. A second tab gets the same, or the first one could not finish any more.
-     *
-     * @return what Google has to put into the token as nonce
-     */
+    /** @return what this browser keeps until the code from the mail is typed. A second tab gets the same, or its mail would disturb the first */
     public String start (HttpServletRequest request, HttpServletResponse response) {
-        String known = value(request, START);
+        String known = started(request);
         String value = known == null ? UserTokenHelper.generateToken() : known;
         setCookie(response, START, value, START_LASTS);
-        return UserTokenHelper.hash(value);
+        return value;
     }
 
-    /** @return the nonce this browser was given, or null when that was too long ago */
-    public String nonce (HttpServletRequest request) {
-        String value = value(request, START);
-        return value == null ? null : UserTokenHelper.hash(value);
+    /** @return what {@link #start} gave to this browser, or null when that was too long ago */
+    public String started (HttpServletRequest request) {
+        return value(request, START);
     }
 
     private static Query mine (AdminSession session) {

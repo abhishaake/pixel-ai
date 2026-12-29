@@ -3,7 +3,7 @@ package com.av.pixel.controller.v2;
 import com.av.pixel.accounts.ClientAddress;
 import com.av.pixel.auth.OpenToAll;
 import com.av.pixel.auth.admin.AdminCaller;
-import com.av.pixel.auth.admin.AdminGoogle;
+import com.av.pixel.auth.admin.AdminLogin;
 import com.av.pixel.auth.admin.AdminPage;
 import com.av.pixel.auth.admin.AdminSession;
 import com.av.pixel.auth.admin.AdminSessions;
@@ -45,7 +45,7 @@ public class AdminSessionController {
 
     private final AdminPage page;
     private final AdminSessions sessions;
-    private final AdminGoogle google;
+    private final AdminLogin login;
     private final AdminLog adminLog;
     private final ContentConfig config;
     private final Ffmpeg ffmpeg;
@@ -53,10 +53,17 @@ public class AdminSessionController {
     private final MongoTemplate mongoTemplate;
 
     /**
-     * @param local true instead of a token, when this server lets this computer in
-     * @param code  then also needed: it stands in the log of the server, new after each start
+     * First email and password, then the code from the mail alone.
+     *
+     * @param local true instead of all that, when this server lets this computer in
+     * @param code  then the one from the log of the server, new after each start
      */
-    public record SignIn (String idToken, Boolean local, String code) {
+    public record SignIn (String email, String password, Boolean local, String code) {
+
+        @Override
+        public String toString () {
+            return "SignIn";
+        }
     }
 
     @OpenToAll(reason = "tells the admin page whether somebody is signed in, and how to")
@@ -70,13 +77,13 @@ public class AdminSessionController {
         answer.put("signedIn", false);
         answer.put("local", page.isLocal());
         if (!page.isLocal()) {
-            answer.put("clientId", page.clientId());
-            answer.put("nonce", sessions.start(request, response));
+            answer.put("ready", login.hasPassword());
+            answer.put("codeSent", login.isWaiting(sessions.started(request)));
         }
         return response(answer, HttpStatus.OK);
     }
 
-    @OpenToAll(reason = "lets in only who proves an address on the list, 10 wrong tries an hour, or knows the code from the log of a test server")
+    @OpenToAll(reason = "lets in only who knows the password and gets the code by mail, 3 wrong tries, or knows the code from the log of a test server")
     @PostMapping
     public ResponseEntity<Response<Map<String, Object>>> start (@RequestBody SignIn body, HttpServletRequest request, HttpServletResponse response) {
         if (!page.isFromPage(request)) {
@@ -91,8 +98,13 @@ public class AdminSessionController {
                 return response(HttpStatus.FORBIDDEN, "code", "This is not the code of this server. It stands in its log, and it is a new one after each start.");
             }
             email = AdminPage.LOCAL;
+        } else if (body.password() != null) {
+            login.password(body.email(), body.password(), sessions.start(request, response), ClientAddress.of(request));
+            return response(Map.of("signedIn", false, "codeSent", true), HttpStatus.OK);
+        } else if (body.code() != null) {
+            email = login.code(body.code(), sessions.started(request), ClientAddress.of(request));
         } else {
-            email = google.check(body.idToken(), sessions.nonce(request), ClientAddress.of(request));
+            throw new Error("The password is missing");
         }
         AdminSession session = sessions.open(email, request, response);
         AdminCaller.set(request, email);

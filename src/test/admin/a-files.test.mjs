@@ -35,8 +35,8 @@ test('nothing sticks out or hides that has to be seen', () => {
   assert.match(rule('.e-other > .field:first-child'), /grid-column: 1 \/ -1/, 'the chosen words are not cut off')
 })
 
-test('only signing in knows Google', () => {
-  for (const name of scripts.filter(name => name !== 'sign-in.js')) assert.doesNotMatch(read('js/' + name), /accounts\.google/, name)
+test('no script comes from outside', () => {
+  for (const name of scripts) assert.doesNotMatch(read('js/' + name), /accounts\.google|createElement\('script'|el\('script'/, name)
 })
 
 test('every class of the frame, the parts and the phone has a rule', () => {
