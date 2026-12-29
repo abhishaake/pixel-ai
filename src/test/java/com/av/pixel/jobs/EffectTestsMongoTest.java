@@ -174,7 +174,7 @@ class EffectTestsMongoTest {
         Codes codes = new Codes(bench.mongo);
         ClipCheck clips = new ClipCheck(ffmpeg, safety, 20);
         PhotoServiceImpl photos = new PhotoServiceImpl(bench.mongo, files, images, clips, safety, wallet, codes, 20_000);
-        Consent consent = Bench.consent(bench.mongo, photos);
+        Consent consent = Bench.consent(bench.mongo, photos, publisher);
         store = new JobStore(bench.mongo, bench.clock);
         SpendLimitMongo limit = new SpendLimitMongo(bench.mongo, new BigDecimal("20"));
         TriesMongo tries = new TriesMongo(bench.mongo);

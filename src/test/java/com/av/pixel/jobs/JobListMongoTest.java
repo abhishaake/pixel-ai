@@ -154,7 +154,7 @@ class JobListMongoTest {
     @Test
     void aWishOfAGuestIsNotMadeTwice () {
         bench.mongo.insert(new User().setCode(GUEST));
-        Bench.consent(bench.mongo, bench.photos).give(GUEST, 1);
+        Bench.consent(bench.mongo, bench.photos, bench.publisher).give(GUEST, 1);
         StartJobRequest request = Bench.request("one");
         service.start(GUEST, request);
         Job job = bench.finish(server, JobStore.key(GUEST, request.getId()));
@@ -177,7 +177,7 @@ class JobListMongoTest {
     @Test
     void whatAGuestCouldNotPayBeginsNewUnderTheAccount () {
         bench.mongo.insert(new User().setCode(GUEST));
-        Bench.consent(bench.mongo, bench.photos).give(GUEST, 1);
+        Bench.consent(bench.mongo, bench.photos, bench.publisher).give(GUEST, 1);
         bench.wallet.free.put(GUEST, 0);
         StartJobRequest request = Bench.request("one");
         assertThrows(Refusal.class, () -> service.start(GUEST, request));

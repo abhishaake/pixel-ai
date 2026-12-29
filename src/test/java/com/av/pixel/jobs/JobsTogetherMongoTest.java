@@ -108,7 +108,7 @@ class JobsTogetherMongoTest {
         files = (FolderFiles) new FilesConfig().privateFiles(null, "folder", folder.toString(), "http://localhost:8080", "", "", "", "", "", "", "");
         ClipCheck clips = new ClipCheck(new Ffmpeg(), safety, 20);
         photos = new PhotoServiceImpl(bench.mongo, files, new ImageReader(new Ffmpeg()), clips, safety, wallet, codes, 20_000);
-        consent = Bench.consent(bench.mongo, photos);
+        consent = Bench.consent(bench.mongo, photos, bench.publisher);
         store = new JobStore(bench.mongo, bench.clock);
         SpendLimitMongo limit = new SpendLimitMongo(bench.mongo, new BigDecimal("20"));
         TriesMongo tries = new TriesMongo(bench.mongo);

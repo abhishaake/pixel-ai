@@ -53,6 +53,9 @@ public class LiveGuard {
         if (!"https://fal.run".equals(StringUtils.stripEnd(settings.getProperty("engine.fal.run", "https://fal.run").trim(), "/"))) {
             wrong.add("engine.fal.run must be https://fal.run");
         }
+        if (!"https://api.fal.ai/v1".equals(StringUtils.stripEnd(settings.getProperty("engine.fal.api", "https://api.fal.ai/v1").trim(), "/"))) {
+            wrong.add("engine.fal.api must be https://api.fal.ai/v1");
+        }
         if (StringUtils.isNotBlank(settings.getProperty("apns.host"))) {
             wrong.add("apns.host must be empty");
         }

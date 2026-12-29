@@ -43,6 +43,7 @@ public class NoticeIndexes {
         ensure("visits", by("first"));
         ensure("visits", by("userCode"));
         ensure("visits", by("at").expire(KEEP));
+        ensure("step_sums", by("at").expire(KEEP));
         ensure(Leaving.FRIEND_CODES, by("userCode").unique());
         ensure("friends", by("userCode"));
         ensure("friends", by("inviter"));

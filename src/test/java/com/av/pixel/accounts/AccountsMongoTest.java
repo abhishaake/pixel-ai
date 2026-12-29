@@ -3,6 +3,8 @@ package com.av.pixel.accounts;
 import com.av.pixel.auth.Interceptor;
 import com.av.pixel.content.AdminLog;
 import com.av.pixel.content.AdminLogEntry;
+import com.av.pixel.content.ContentPublisher;
+import com.av.pixel.content.ContentState;
 import com.av.pixel.controller.v2.AdminController;
 import com.av.pixel.controller.v2.CreditAdminController;
 import com.av.pixel.controller.v2.MeController;
@@ -79,6 +81,8 @@ class AccountsMongoTest {
     private UserTokenServiceImpl tokens;
     private final FreePictures freePictures = mock(FreePictures.class);
     private final PhotoService photos = mock(PhotoService.class);
+    private final ContentPublisher content = mock(ContentPublisher.class);
+    private final ContentState switches = new ContentState();
     private final DefaultListableBeanFactory otherParts = new DefaultListableBeanFactory();
     private MockMvc web;
 
@@ -93,7 +97,8 @@ class AccountsMongoTest {
         bench = new MoneyBench();
         meView = new MeView(bench.users, bench.mongo, bench.wallet, new Codes(bench.mongo), freePictures);
         tokens = new UserTokenServiceImpl(bench.repositories.getRepository(UserTokenRepository.class), bench.users, bench.mongo);
-        consent = new Consent(bench.mongo, otherParts.getBeanProvider(PhotoService.class), 2);
+        consent = new Consent(bench.mongo, otherParts.getBeanProvider(PhotoService.class), content, 2);
+        when(content.state()).thenReturn(switches);
         Gifts gifts = new Gifts(bench.mongo, bench.users, bench.userCredits, bench.history, bench.wallet, new Codes(bench.mongo));
         stopped = new StoppedUsers(bench.mongo, bench.users, new Codes(bench.mongo), new AdminLog(bench.mongo));
         web = MockMvcBuilders.standaloneSetup(
@@ -245,6 +250,58 @@ class AccountsMongoTest {
         doThrow(new IllegalStateException()).when(photos).deleteUnused("P1");
         assertEquals(500, call(delete("/api/v2/me/consent").header("token", token)).status());
         assertEquals("consent", code(() -> consent.require("P1")));
+    }
+
+    /** The switch counts at once, and nothing is written as if somebody had agreed. */
+    @Test
+    void withTheSheetSwitchedOffNobodyIsAskedExceptWhoSaidStop () throws Exception {
+        String token = token(bench.user("P1", 1));
+        assertFalse(consent.has("P1"));
+        switches.setOffConsent(true);
+        assertDoesNotThrow(() -> consent.require("P1"));
+        User skipped = bench.users.findByCodeAndDeletedFalse("P1");
+        assertNull(skipped.getConsentVersion());
+        assertNull(skipped.getConsentAt());
+        assertNull(skipped.getConsentStopped());
+        JsonNode me = call(get("/api/v2/me").header("token", token)).data();
+        assertEquals("0 false", me.get("consent").asInt() + " " + me.has("stopped"));
+        assertFalse(consent.has("P2"), "there is nobody with this code");
+        switches.setOffConsent(false);
+        assertEquals("consent", code(() -> consent.require("P1")));
+
+        // Whoever agreed to an older text need not be asked either
+        switches.setOffConsent(true);
+        bench.mongo.updateFirst(new Query(), Update.update("consentVersion", 1), User.class);
+        assertTrue(consent.has("P1"));
+        bench.mongo.updateFirst(new Query(), Update.update("deleted", true), User.class);
+        assertFalse(consent.has("P1"));
+    }
+
+    @Test
+    void whoSaidStopIsAskedAgainWhateverTheSwitchSays () throws Exception {
+        String token = token(bench.user("P1", 1));
+        consent.give("P1", 2);
+        for (boolean isOff : List.of(false, true)) {
+            switches.setOffConsent(isOff);
+            JsonNode stop = call(delete("/api/v2/me/consent").header("token", token)).data();
+            assertEquals("0 true", stop.get("consent").asInt() + " " + stop.get("stopped").asBoolean());
+            assertEquals(stop, call(get("/api/v2/me").header("token", token)).data());
+            assertEquals("consent", code(() -> consent.require("P1")));
+            User stopped = bench.users.findByCodeAndDeletedFalse("P1");
+            assertNotNull(stopped.getConsentStopped());
+            assertNull(stopped.getConsentAt());
+
+            JsonNode again = call(put("/api/v2/me/consent").header("token", token).content("{\"version\":2}")).data();
+            assertEquals("2 false", again.get("consent").asInt() + " " + again.has("stopped"));
+            assertNull(bench.users.findByCodeAndDeletedFalse("P1").getConsentStopped());
+            assertTrue(consent.has("P1"));
+        }
+        // Also somebody who was never asked can say it
+        String other = token(bench.user("P2", 1));
+        assertTrue(consent.has("P2"));
+        call(delete("/api/v2/me/consent").header("token", other));
+        assertFalse(consent.has("P2"));
+        assertTrue(consent.has("P1"));
     }
 
     @Test

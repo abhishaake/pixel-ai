@@ -119,7 +119,7 @@ public class Leaving {
             identities.rememberLeft(user, now(), stopped == null ? null : stopped.getReason());
             Update closed = new Update().set("leaving", now()).set("deleted", true).set("sweepAt", now())
                     .unset("appleSubject").unset("googleSubject").unset("provider").unset("email").unset("phone").unset("password")
-                    .unset("imageUrl").unset("consentVersion").unset("consentAt");
+                    .unset("imageUrl").unset("consentVersion").unset("consentAt").unset("consentStopped");
             Criteria open = user(userCode).and("deleted").is(false).and("joinedTo").is(null);
             if (mongoTemplate.updateFirst(Query.query(open), closed, User.class).getMatchedCount() == 0) {
                 throw new AuthenticationException();

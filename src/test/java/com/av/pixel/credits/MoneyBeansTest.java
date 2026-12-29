@@ -9,6 +9,7 @@ import com.av.pixel.accounts.SessionCount;
 import com.av.pixel.accounts.SessionLimit;
 import com.av.pixel.accounts.StoppedUsers;
 import com.av.pixel.content.AdminLog;
+import com.av.pixel.content.ContentPublisher;
 import com.av.pixel.controller.v2.CreditAdminController;
 import com.av.pixel.controller.v2.MeController;
 import com.av.pixel.controller.v2.SessionController;
@@ -41,7 +42,7 @@ class MoneyBeansTest {
     void springCanBuildEveryPart () {
         ApplicationContextRunner server = new ApplicationContextRunner().withBean(SesClient.class, () -> mock(SesClient.class));
         for (Class<?> other : List.of(MongoTemplate.class, UserRepository.class, UserCreditService.class, UserTokenService.class,
-                SequenceGeneratorService.class, SesEmailService.class, FreePictures.class, AdminLog.class)) {
+                SequenceGeneratorService.class, SesEmailService.class, FreePictures.class, AdminLog.class, ContentPublisher.class)) {
             server = withMock(server, other);
         }
         server.withUserConfiguration(WalletMongo.class, CreditHistory.class, V1Payments.class, HoldSweep.class, SpendLimitMongo.class,

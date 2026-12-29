@@ -639,6 +639,25 @@ class ContentPublisherMongoTest {
         assertEquals(files, manifest().get("files"));
     }
 
+    /** Phones only hear of it while it is off. */
+    @Test
+    void theOkSheetCanBeSwitchedOff () throws Exception {
+        assertTrue(serverOne.turn("consent", false).isOffConsent());
+        publish(serverOne, "");
+        JsonNode off = manifest();
+        assertTrue(off.get("offConsent").isBoolean() && off.get("offConsent").asBoolean());
+        price(50);
+        publish(serverOne, "");
+        back(serverTwo, null);
+        assertTrue(manifest().get("offConsent").asBoolean(), "it stays off after a Publish and after going back");
+
+        long serial = manifest().get("serial").asLong();
+        assertFalse(serverTwo.turn("consent", true).isOffConsent());
+        assertFalse(manifest().has("offConsent"));
+        assertEquals(serial + 1, manifest().get("serial").asLong());
+        assertEquals(off.get("files"), manifest().get("files"));
+    }
+
     private static Integer packCredits (MongoTemplate mongo, String productId) {
         return new Packs(mongo).credits(productId);
     }

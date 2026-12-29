@@ -13,23 +13,26 @@ const DAYS = [['open', 'Opened'], ['made', 'Made'], ['saved', 'Saved'], ['shared
 
 /** 5200 becomes 5,200 */
 export const many = count => String(Math.round(count || 0)).replace(/\B(?=(\d{3})+$)/g, ',')
-const day = (text, withYear) => sayDay(text + 'T00:00', withYear)
+export const day = (text, withYear) => sayDay(text + 'T00:00', withYear)
 
-export async function open (root) {
+export const open = root => openTimes(root, { title: 'Numbers', path: '/numbers', cards })
+
+/** A page about 7, 30 or 90 days. cards(answer, again) draws it, and again(values) asks once more. Also for the pages Funnel and fal.ai. */
+export async function openTimes (root, { title, path, cards, spans = SPANS }) {
   let turn = 0
   let isClosed = false
   let span = USUAL
   const place = el('div', { class: 'stack' })
-  const read = async () => await api.get('/numbers' + query({ days: span })) || {}
+  const read = async values => await api.get(path + query({ days: span, ...values })) || {}
 
-  async function look () {
+  async function look (values) {
     const mine = ++turn
     place.setAttribute('aria-busy', 'true')
     let drawn
     try {
-      drawn = cards(await read())
+      drawn = cards(await read(values), look)
     } catch (error) {
-      drawn = [notice('bad', error.text || 'The numbers could not be read.', button('Try again', look, { small: true }))]
+      drawn = [notice('bad', error.text || 'The numbers could not be read.', button('Try again', () => look(), { small: true }))]
       if (!error.text) console.error(error)
     }
     if (isClosed || mine !== turn) return // Another time was chosen meanwhile
@@ -37,8 +40,8 @@ export async function open (root) {
     place.removeAttribute('aria-busy')
   }
 
-  place.append(...cards(await read()))
-  root.append(pageHead('Numbers'), tabs(SPANS, span, id => { span = id; look() }), place)
+  place.append(...cards(await read(), look))
+  root.append(pageHead(title), tabs(spans, span, id => { span = id; look() }), place)
   return () => { isClosed = true }
 }
 
@@ -50,7 +53,7 @@ function cards ({ from, to, who, back, messages, people, days }) {
 }
 
 /** share: 0 to 1. The number beside it says the same, so ears do not need it. */
-const bar = share => el('progress', { class: 'c-bar', max: 1, value: Math.min(1, Math.max(0, share || 0)), aria: { hidden: 'true' } })
+export const bar = share => el('progress', { class: 'c-bar', max: 1, value: Math.min(1, Math.max(0, share || 0)), aria: { hidden: 'true' } })
 
 function backCard (back) {
   return card('Coming back', el('p', { class: 'muted' }, 'Of the people who came for the first time in these days, how many came again.'),

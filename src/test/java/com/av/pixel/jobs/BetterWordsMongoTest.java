@@ -69,7 +69,7 @@ class BetterWordsMongoTest {
     }
 
     private BetterWords words (String dollars, int allGuests, String prompt, String photoPrompt) {
-        return new BetterWords(bench.mongo, Bench.consent(bench.mongo, bench.photos), new StoppedUsers(bench.mongo, null, new Codes(bench.mongo), null), bench.live,
+        return new BetterWords(bench.mongo, Bench.consent(bench.mongo, bench.photos, bench.publisher), new StoppedUsers(bench.mongo, null, new Codes(bench.mongo), null), bench.live,
                 new TriesMongo(bench.mongo), bench.wallet, idea -> {
                     checked.add(idea);
                     return next.isEmpty() ? Answer.FINE : next.poll();

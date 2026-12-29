@@ -33,6 +33,7 @@ import com.av.pixel.notices.NoticeDesk;
 import com.av.pixel.notices.Notices;
 import com.av.pixel.notices.Outbox;
 import com.av.pixel.notices.Suggestions;
+import com.av.pixel.numbers.Funnel;
 import com.av.pixel.numbers.Numbers;
 import com.av.pixel.safety.Ffmpeg;
 import com.av.pixel.service.BroadcastEmailService;
@@ -110,7 +111,7 @@ class AdminPageApiMongoTest {
     @Import({BodyLimit.class, AdminPageFilter.class, WebConfig.class, AccessRuleInterceptor.class, ExceptionResolver.class, AdminPage.class, AdminLog.class,
             ContentDrafts.class, AdminSessionController.class, AdminLoginController.class, ContentAdminController.class, ContentToolsController.class, AdminController.class,
             BroadcastEmailController.class, NoticeAdminController.class, Suggestions.class, Ideas.class, Outbox.class, Devices.class, Codes.class, ApplePush.class,
-            Features.class, Notices.class, Messages.class, NoticeDesk.class, Numbers.class})
+            Features.class, Notices.class, Messages.class, NoticeDesk.class, Numbers.class, Funnel.class})
     static class Parts {
     }
 

@@ -42,4 +42,6 @@ public class ContentState {
     private boolean offFree;
     /** Phones get a credits file without the places for ads. */
     private boolean offAds;
+    /** Nobody sees the sheet that asks before photos go to an AI company, except who said stop. */
+    private boolean offConsent;
 }

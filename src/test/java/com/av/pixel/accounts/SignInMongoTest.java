@@ -156,6 +156,38 @@ class SignInMongoTest {
         assertEquals(1, server.signIn("anna", guest.token()).me().consent());
     }
 
+    private void says (String code, Integer version, Integer agreedAt, Integer stoppedAt) {
+        Update what = new Update().unset("consentVersion").unset("consentAt").unset("consentStopped");
+        if (version != null) {
+            what = Update.update("consentVersion", version).set("consentAt", new Date(agreedAt)).unset("consentStopped");
+        } else if (stoppedAt != null) {
+            what = Update.update("consentStopped", new Date(stoppedAt)).unset("consentVersion").unset("consentAt");
+        }
+        bench.mongo.updateFirst(Query.query(Criteria.where("code").is(code)), what, User.class);
+    }
+
+    /** Agreeing and saying stop, by the guest and by the account: what was said last counts. */
+    @Test
+    void theLastWordAboutPhotosCounts () {
+        bench.account("A1", bench.person("anna", Provider.APPLE, null), 5);
+        // Account: version, agreed at, stopped at. Guest: the same. After joining: the consent and whether it is stopped
+        Object[][] cases = {
+                {null, null, null, null, null, 2000, "0 true"}, {1, 1000, null, null, null, 2000, "0 true"}, {1, 3000, null, null, null, 2000, "1 null"},
+                {null, null, 1000, 1, 2000, null, "1 null"}, {null, null, 3000, 1, 2000, null, "0 true"}, {null, null, 3000, null, null, null, "0 true"},
+                {null, null, 3000, null, null, 2000, "0 true"}, {null, null, null, null, null, null, "0 null"}};
+        for (Object[] one : cases) {
+            Guest guest = bench.guest(0);
+            says("A1", (Integer) one[0], (Integer) one[1], (Integer) one[2]);
+            says(guest.code(), (Integer) one[3], (Integer) one[4], (Integer) one[5]);
+            Answer answer = server.signIn("anna", guest.token());
+            assertTrue(answer.joined());
+            assertEquals(one[6], answer.me().consent() + " " + answer.me().stopped(), List.of(cases).indexOf(one) + "");
+            User account = bench.user("A1");
+            assertEquals(account.getConsentVersion() == null, account.getConsentAt() == null);
+            assertTrue(account.getConsentVersion() == null || account.getConsentStopped() == null);
+        }
+    }
+
     @Test
     void whatIsNoOpenGuestIsIgnored () {
         bench.account("A1", bench.person("anna", Provider.APPLE, null), 5);

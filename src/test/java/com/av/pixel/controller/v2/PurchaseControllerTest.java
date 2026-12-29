@@ -28,7 +28,7 @@ class PurchaseControllerTest {
         MeView meView = mock(MeView.class);
         MeJob jobs = mock(MeJob.class);
         when(purchases.take("P1", "signed")).thenReturn(new Taken(State.ADDED, 140));
-        when(meView.of("P1")).thenReturn(new Me(150, 0, 0, "paid", 1, false, "store-id", null));
+        when(meView.of("P1")).thenReturn(new Me(150, 0, 0, "paid", 1, null, false, "store-id", null));
         when(jobs.current("P1")).thenReturn(Map.of("id", "a"));
         ApplePurchaseRequest request = new ApplePurchaseRequest();
         request.setSignedTransaction("signed");

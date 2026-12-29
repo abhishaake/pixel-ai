@@ -4,7 +4,6 @@ import com.av.pixel.content.ContentPublisher;
 import com.av.pixel.content.ContentState;
 import com.av.pixel.content.draft.AiModel;
 import com.av.pixel.content.draft.Effect;
-import com.av.pixel.credits.SpendDay;
 import com.av.pixel.dao.UserCredit;
 import com.av.pixel.dao.UserCredit.Hold;
 import com.av.pixel.help.HelpRequest;
@@ -13,6 +12,7 @@ import com.av.pixel.jobs.Job;
 import com.av.pixel.jobs.Job.Outcome;
 import com.av.pixel.jobs.Job.Stage;
 import com.av.pixel.notices.NoticeDesk;
+import com.av.pixel.numbers.FalBill;
 import com.av.pixel.numbers.Numbers;
 import com.av.pixel.numbers.Numbers.Came;
 import com.av.pixel.numbers.Numbers.People;
@@ -55,30 +55,33 @@ public class Health {
     private static final int PEOPLE_DAYS = 30;
     static final int MOST = 20_000;
     private static final int REASONS = 50;
-    private static final double MICROS = 1_000_000;
+    private static final String CONSENT_WARNING = "Apple wants apps to ask before photos go to an outside AI company (rule 5.1.2). Without the sheet the app can be "
+            + "refused or removed. The sheet is also where people confirm that they are 18 and that everyone in the photo agreed.";
 
     private final MongoTemplate mongoTemplate;
     private final ContentPublisher publisher;
     private final Notes notes;
     private final NoticeDesk desk;
     private final Numbers numbers;
+    private final FalBill bill;
     private final double limitUsd;
     private final Clock clock;
     private volatile Counted counted;
     private volatile Coming coming;
 
     @Autowired
-    public Health (MongoTemplate mongoTemplate, ContentPublisher publisher, Notes notes, NoticeDesk desk, Numbers numbers,
+    public Health (MongoTemplate mongoTemplate, ContentPublisher publisher, Notes notes, NoticeDesk desk, Numbers numbers, FalBill bill,
                    @Value("${jobs.daily-limit-usd:20}") BigDecimal limitUsd) {
-        this(mongoTemplate, publisher, notes, desk, numbers, limitUsd, Clock.systemUTC());
+        this(mongoTemplate, publisher, notes, desk, numbers, bill, limitUsd, Clock.systemUTC());
     }
 
-    Health (MongoTemplate mongoTemplate, ContentPublisher publisher, Notes notes, NoticeDesk desk, Numbers numbers, BigDecimal limitUsd, Clock clock) {
+    Health (MongoTemplate mongoTemplate, ContentPublisher publisher, Notes notes, NoticeDesk desk, Numbers numbers, FalBill bill, BigDecimal limitUsd, Clock clock) {
         this.mongoTemplate = mongoTemplate;
         this.publisher = publisher;
         this.notes = notes;
         this.desk = desk;
         this.numbers = numbers;
+        this.bill = bill;
         this.limitUsd = limitUsd.doubleValue();
         this.clock = clock;
     }
@@ -110,8 +113,16 @@ public class Health {
     public record Held (int credits, int people) {
     }
 
-    /** The page draws every switch that is in the list, so a new one needs no change there. */
-    public record Switch (String id, String label, String line, boolean on) {
+    /**
+     * The page draws every switch that is in the list, so a new one needs no change there.
+     *
+     * @param warning said when somebody wants to switch it off, or null
+     */
+    public record Switch (String id, String label, String line, String warning, boolean on) {
+
+        Switch (String id, String label, String line, boolean on) {
+            this(id, label, line, null, on);
+        }
     }
 
     /** More to show, for parts that come later. Each row has cells. */
@@ -122,10 +133,11 @@ public class Health {
      * @param running  items that are being made
      * @param waiting  accepted, but nothing was sent to the AI company yet
      * @param late     not finished after 30 minutes. They are in one of the other two as well
+     * @param credit   left at fal.ai, as the page fal.ai read it last. Null until somebody opened that page
      * @param messages of users that nobody has answered
      */
     public record Report (Date at, long running, long waiting, long late, Total day, Total week, List<Reason> reasons, List<EffectHealth> effects,
-                          Cost cost, Held held, long messages, List<Notes.View> notes, List<Switch> switches, List<String> offEffects,
+                          Cost cost, FalBill.Credit credit, Held held, long messages, List<Notes.View> notes, List<Switch> switches, List<String> offEffects,
                           List<String> offModels, List<Extra> extra) {
     }
 
@@ -142,7 +154,7 @@ public class Health {
         ContentState state = publisher.state();
         long messages = mongoTemplate.count(Query.query(Criteria.where("state").is(HelpRequest.State.open)), HelpRequest.class);
         return new Report(Date.from(now.at()), now.running(), now.waiting(), now.late(), now.day(), now.week(), now.reasons(), now.effects(), now.cost(),
-                now.held(), messages, notes.open(), switches(state), state.getOffEffects(), state.getOffModels(), people());
+                bill.credit(), now.held(), messages, notes.open(), switches(state), state.getOffEffects(), state.getOffModels(), people());
     }
 
     /** @return all switches afterwards */
@@ -161,6 +173,8 @@ public class Health {
                         + "Older versions of the app are not touched.", !state.isOffMaking()),
                 new Switch("free", "The free picture", "When off, nobody gets the first picture for free.", !state.isOffFree()),
                 new Switch("ads", "Ads", "When off, the app shows no ads for credits. A phone notices it when it looks for news.", !state.isOffAds()),
+                new Switch("consent", "The OK sheet before the first photo", "When on, people agree once before something is made. When off, nobody sees it, also not the first time. "
+                        + "Who said stop in Account is still asked.", CONSENT_WARNING, !state.isOffConsent()),
                 new Switch(NoticeDesk.WEEKLY, "A free picture each week", "For people with an account who never bought anything and made nothing for 7 days. "
                         + "When the free picture is off, this one is off too.", more.weekly()),
                 new Switch(NoticeDesk.FRIEND, "Bring a friend", "When off, the app does not show it. Friends who came before still get their credits.", more.friend()));
@@ -290,10 +304,8 @@ public class Health {
     private Cost cost (Instant now) {
         LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
         List<String> days = IntStream.range(0, DAYS).mapToObj(back -> today.minusDays(back).toString()).toList();
-        Query query = Query.query(Criteria.where("_id").in(days));
-        query.fields().include("spent");
-        Map<String, Long> spent = mongoTemplate.find(query, SpendDay.class).stream().collect(Collectors.toMap(SpendDay::getId, SpendDay::getSpent));
-        return new Cost(limitUsd, days.stream().map(day -> new DayCost(day, spent.getOrDefault(day, 0L) / MICROS)).toList());
+        Map<String, Double> spent = bill.own(today.minusDays(DAYS - 1), today);
+        return new Cost(limitUsd, days.stream().map(day -> new DayCost(day, spent.getOrDefault(day, 0.0))).toList());
     }
 
     private Held held () {

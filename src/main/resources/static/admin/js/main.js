@@ -8,7 +8,7 @@ const SCREENS = [
   { id: 'publish', title: 'Publish', file: './publish.js' }, { id: 'health', title: 'Health', file: './health.js' },
   { id: 'messages', title: 'Messages', file: './messages.js' },
   { id: 'ideas', title: 'Suggestions', file: './ideas.js' }, { id: 'notices', title: 'Notifications', file: './notices.js' }, { id: 'numbers', title: 'Numbers', file: './numbers.js' },
-  { id: 'record', title: 'Record', file: './record.js' }]
+  { id: 'funnel', title: 'Funnel', file: './funnel.js' }, { id: 'fal', title: 'fal.ai', file: './fal.js' }, { id: 'record', title: 'Record', file: './record.js' }]
 
 const app = document.getElementById('app')
 const saved = el('span', { class: 'saved small', role: 'status' })

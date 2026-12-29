@@ -10,13 +10,16 @@ import com.av.pixel.controller.v2.DeviceController;
 import com.av.pixel.controller.v2.EventController;
 import com.av.pixel.controller.v2.FriendController;
 import com.av.pixel.controller.v2.NoticeAdminController;
+import com.av.pixel.controller.v2.StepController;
 import com.av.pixel.credits.Gifts;
 import com.av.pixel.credits.MoneyBench;
 import com.av.pixel.friends.Friends;
 import com.av.pixel.jobs.FreePictures;
 import com.av.pixel.jobs.JobStore;
 import com.av.pixel.numbers.Events;
+import com.av.pixel.numbers.Funnel;
 import com.av.pixel.numbers.Numbers;
+import com.av.pixel.numbers.Steps;
 import com.av.pixel.payments.AppleTransactionVerifier;
 import com.av.pixel.payments.DeviceCheck;
 import org.bson.Document;
@@ -48,10 +51,11 @@ class NoticesWiringTest {
                 .withUserConfiguration(Codes.class, JobStore.class, ApplePush.class, Features.class, Notices.class, Outbox.class, Devices.class, Activities.class,
                         Ideas.class, Messages.class, NoticeWorker.class, NoticeIndexes.class, DeviceController.class, AdminLog.class, Suggestions.class,
                         NoticeDesk.class, Numbers.class, NoticeAdminController.class, Events.class, EventController.class, Friends.class, FriendController.class,
-                        FreePictures.class)
+                        FreePictures.class, Funnel.class, Steps.class, StepController.class)
                 .run(context -> {
                     assertNull(context.getStartupFailure());
-                    for (Class<?> type : List.of(DeviceController.class, NoticeAdminController.class, EventController.class, FriendController.class, FreePictures.class)) {
+                    for (Class<?> type : List.of(DeviceController.class, NoticeAdminController.class, EventController.class, FriendController.class, FreePictures.class,
+                            StepController.class)) {
                         assertNotNull(context.getBean(type));
                     }
                     assertFalse(context.getBean(Notices.class).isOn());
@@ -77,6 +81,7 @@ class NoticesWiringTest {
                 assertEquals(Set.of("_id", "userCode"), indexes(bench, "idea_people"));
                 assertEquals(Set.of("_id", "day,name", "userCode", "at 7776000"), indexes(bench, "events"));
                 assertEquals(Set.of("_id", "first", "userCode", "at 7776000"), indexes(bench, "visits"));
+                assertEquals(Set.of("_id", "at 7776000"), indexes(bench, "step_sums"));
                 assertEquals(Set.of("_id", "userCode unique"), indexes(bench, "friend_codes"));
                 assertEquals(Set.of("_id", "userCode", "inviter", "state,payAt"), indexes(bench, "friends"));
                 assertTrue(indexes(bench, "credit_claims").contains("userCode"));

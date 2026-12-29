@@ -79,7 +79,7 @@ class JobCrewsMongoTest {
         for (int i = 0; i < USERS; i++) {
             String user = "U" + i;
             bench.mongo.insert(new User().setCode(user));
-            Bench.consent(bench.mongo, bench.photos).give(user, 1);
+            Bench.consent(bench.mongo, bench.photos, bench.publisher).give(user, 1);
             bench.mongo.insert(bench.job(first).setId(user + ":x").setUserCode(user).setStage(Stage.HOLDING));
         }
     }

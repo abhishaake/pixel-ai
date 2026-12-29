@@ -146,7 +146,7 @@ class Bench {
             ResultCheck check = weak(ResultCheck.class, results);
             PhotoService photoService = weak(PhotoService.class, photos);
             PrivateFiles privateFiles = weak(PrivateFiles.class, files);
-            Consent consent = consent(weak, photoService);
+            Consent consent = consent(weak, photoService, publisher);
             Codes codes = new Codes(weak);
             free = new FreePictures(weak, codes, weak(DeviceCheck.class, phones), publisher, new Features(weak), FREE_PER_DAY, clock);
             ApplePush apple = !push.isOn() ? push
@@ -179,10 +179,10 @@ class Bench {
         }
     }
 
-    static Consent consent (MongoTemplate mongo, PhotoService photos) {
+    static Consent consent (MongoTemplate mongo, PhotoService photos, ContentPublisher content) {
         DefaultListableBeanFactory parts = new DefaultListableBeanFactory();
         parts.registerSingleton("photos", photos);
-        return new Consent(mongo, parts.getBeanProvider(PhotoService.class), 1);
+        return new Consent(mongo, parts.getBeanProvider(PhotoService.class), content, 1);
     }
 
     static class MovingClock extends Clock {
@@ -748,11 +748,11 @@ class Bench {
     }
 
     void agree () {
-        consent(mongo, photos).give(USER, 1);
+        consent(mongo, photos, publisher).give(USER, 1);
     }
 
     void withdraw () {
-        consent(mongo, photos).withdraw(USER);
+        consent(mongo, photos, publisher).withdraw(USER);
     }
 
     private static AiModel model (String id, String kind, String endpoint, long cost) {

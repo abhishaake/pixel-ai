@@ -40,6 +40,7 @@ class AccessRulesTest {
             "FileController.read",
             "FileController.write",
             "SessionController.start",
+            "StepController.add",
             "UtilityController.health"));
 
     /** Adding a line here means: whoever is signed in on the admin page may call this. All others need the key. */
@@ -79,12 +80,14 @@ class AccessRulesTest {
             "EffectTestController.start",
             "EffectTestController.useAsSample",
             "HealthController.done",
+            "HealthController.fal",
             "HealthController.read",
             "HealthController.turn",
             "HelpController.done",
             "HelpController.open",
             "NoticeAdminController.delete",
             "NoticeAdminController.features",
+            "NoticeAdminController.funnel",
             "NoticeAdminController.messages",
             "NoticeAdminController.numbers",
             "NoticeAdminController.save",

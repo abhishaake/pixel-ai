@@ -1,5 +1,6 @@
 package com.av.pixel.accounts;
 
+import com.av.pixel.content.ContentPublisher;
 import com.av.pixel.dao.User;
 import com.av.pixel.exception.Refusal;
 import com.av.pixel.photos.PhotoService;
@@ -20,20 +21,24 @@ public class Consent {
 
     private final MongoTemplate mongoTemplate;
     private final ObjectProvider<PhotoService> photos;
+    private final ContentPublisher content;
     private final int version;
 
-    public Consent (MongoTemplate mongoTemplate, ObjectProvider<PhotoService> photos, @Value("${consent.version:2}") int version) {
+    public Consent (MongoTemplate mongoTemplate, ObjectProvider<PhotoService> photos, ContentPublisher content,
+                    @Value("${consent.version:2}") int version) {
         this.mongoTemplate = mongoTemplate;
         this.photos = photos;
+        this.content = content;
         this.version = version;
     }
 
-    /** Whether this user agreed to the text of today. */
+    /** Whether this user agreed to the text of today, or need not be asked. The switch is read each time, so it counts at once. */
     public boolean has (String userCode) {
-        return mongoTemplate.exists(Query.query(user(userCode).and("consentVersion").is(version)), User.class);
+        return mongoTemplate.exists(Query.query(user(userCode).and("consentVersion").is(version)), User.class)
+                || content.state().isOffConsent() && mongoTemplate.exists(Query.query(user(userCode).and("consentStopped").is(null)), User.class);
     }
 
-    /** Throws the refusal {@code consent} unless this user agreed to the text of today. */
+    /** Throws the refusal {@code consent} unless {@link #has}. */
     public void require (String userCode) {
         if (!has(userCode)) {
             throw missing();
@@ -49,12 +54,12 @@ public class Consent {
         }
         // The first time counts, so a repeat does not move the date.
         mongoTemplate.updateFirst(Query.query(user(userCode).and("consentVersion").ne(version)),
-                new Update().set("consentVersion", version).set("consentAt", new Date()), User.class);
+                new Update().set("consentVersion", version).set("consentAt", new Date()).unset("consentStopped"), User.class);
     }
 
     public void withdraw (String userCode) {
         // First the permission, so no new photo can arrive while the old ones are deleted.
-        mongoTemplate.updateFirst(Query.query(user(userCode)), new Update().unset("consentVersion").unset("consentAt"), User.class);
+        mongoTemplate.updateFirst(Query.query(user(userCode)), new Update().set("consentStopped", new Date()).unset("consentVersion").unset("consentAt"), User.class);
         photos.ifAvailable(service -> service.deleteUnused(userCode));
     }
 

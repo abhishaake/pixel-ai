@@ -86,6 +86,42 @@ test('switching off asks first, switching on does not', async () => {
   assert.equal(server.sent.length, 2)
 })
 
+test('a switch with a warning says it before it is off, and not in the list', async () => {
+  const sheet = { id: 'consent', label: 'The OK sheet before the first photo', line: 'When off, nobody sees it.', warning: 'Apple wants apps to ask (rule 5.1.2).', on: true }
+  server.answers['GET /health'] = { ...HEALTH, switches: [sheet, { ...HEALTH.switches[0], warning: null }] }
+  server.answers['POST /switches/consent'] = ({ on }) => [{ ...sheet, on: on === 'true' }]
+  const root = await open(health)
+  assert.doesNotMatch(root.textContent, /rule 5\.1\.2/)
+  await turn(root, sheet.label, false)
+  assert.match(dialogNow().textContent, /nobody sees it\. It works at once\.Apple wants apps to ask \(rule 5\.1\.2\)\./)
+  await press(dialogNow(), 'Cancel')
+  assert.equal(server.sent.length, 0)
+  assert.equal(isOn(root, sheet.label), true)
+  await turn(root, HEALTH.switches[0].label, false)
+  assert.equal(dialogNow().querySelector('.notice'), null, 'the others have none')
+  await press(dialogNow(), 'Cancel')
+  await turn(root, sheet.label, false)
+  await press(dialogNow(), 'Switch off')
+  assert.deepEqual(server.sent.map(one => [one.name, one.values.on]), [['POST /switches/consent', 'false']])
+  assert.equal(isOn(root, sheet.label), false)
+  await turn(root, sheet.label, true)
+  assert.equal(dialogNow(), null, 'switching it on needs no question')
+})
+
+test('the credit at fal.ai stands beside the cost, and only when it is known', async () => {
+  assert.doesNotMatch((await open(health)).textContent, /left at fal\.ai/)
+  const credit = { usd: 42.5, at: '2026-12-28T12:00:00.000+00:00', warnBelow: 10, low: false }
+  server.answers['GET /health'] = { ...HEALTH, credit }
+  close()
+  let root = await open(health)
+  assert.match(root.textContent, /\$42\.50 left at fal\.ai, read on 28 Dec 2026/)
+  assert.doesNotMatch(root.textContent, /That is low/)
+  server.answers['GET /health'] = { ...HEALTH, credit: { ...credit, usd: 4, low: true } }
+  close()
+  root = await open(health)
+  assert.match(root.textContent, /\$4\.00 left at fal\.ai.*That is low\.Look at fal\.ai/)
+})
+
 test('a line with a full stop gets no second one', async () => {
   server.answers['GET /health'] = { ...HEALTH, switches: [{ id: 'ads', label: 'Ads', line: 'When off, nobody sees one.', on: true }] }
   const root = await open(health)

@@ -73,10 +73,7 @@ public class Join {
             return Result.JOINED;
         }
         moveCredits(guest, account);
-        if (closed.getConsentVersion() != null) {
-            change(user(account).and("deleted").is(false).and("consentVersion").is(null),
-                    new Update().set("consentVersion", closed.getConsentVersion()).set("consentAt", closed.getConsentAt()));
-        }
+        moveConsent(closed, account);
         tokens.endAll(guest);
         change(user(guest).and("joinedAt").is(null), new Update().set("joinedAt", Date.from(clock.instant())).unset("sweepAt"));
         return Result.JOINED;
@@ -151,6 +148,18 @@ public class Join {
             return;
         }
         throw SignIn.later();
+    }
+
+    /** What was said last counts, by the guest or by the account. So a repeat never undoes something newer. */
+    private void moveConsent (User guest, String account) {
+        Criteria open = user(account).and("deleted").is(false);
+        if (guest.getConsentStopped() != null) {
+            change(open.and("consentAt").not().gte(guest.getConsentStopped()),
+                    new Update().max("consentStopped", guest.getConsentStopped()).unset("consentVersion").unset("consentAt"));
+        } else if (guest.getConsentVersion() != null) {
+            change(open.and("consentVersion").is(null).and("consentStopped").not().gte(guest.getConsentAt()),
+                    new Update().set("consentVersion", guest.getConsentVersion()).set("consentAt", guest.getConsentAt()).unset("consentStopped"));
+        }
     }
 
     private User find (String code) {

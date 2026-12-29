@@ -210,7 +210,7 @@ class JobNoticesMongoTest {
     void theAppIsToldWhileTheItemRuns () {
         Server server = bench.server();
         MeView me = mock(MeView.class);
-        when(me.of(Bench.USER)).then(call -> new Me(0, 0, 0, "unpaid", 1, true, "store-id", null));
+        when(me.of(Bench.USER)).then(call -> new Me(0, 0, 0, "unpaid", 1, null, true, "store-id", null));
         JobController controller = new JobController(server.service, me, server.notices.activities);
         UserDTO user = new UserDTO().setCode(Bench.USER);
         StartJobRequest request = Bench.request("one");

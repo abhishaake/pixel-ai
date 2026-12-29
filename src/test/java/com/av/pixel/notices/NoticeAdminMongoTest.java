@@ -4,11 +4,14 @@ import com.av.pixel.accounts.Codes;
 import com.av.pixel.auth.AccessRuleInterceptor;
 import com.av.pixel.content.AdminLog;
 import com.av.pixel.content.AdminLogEntry;
+import com.av.pixel.content.ContentPublisher;
+import com.av.pixel.content.ContentState;
 import com.av.pixel.content.LiveContent;
 import com.av.pixel.controller.v2.NoticeAdminController;
 import com.av.pixel.exception.ExceptionResolver;
 import com.av.pixel.jobs.Job.Outcome;
 import com.av.pixel.notices.NoticeBench.Reply;
+import com.av.pixel.numbers.Funnel;
 import com.av.pixel.numbers.Numbers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,6 +54,7 @@ class NoticeAdminMongoTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final LiveContent content = mock(LiveContent.class);
+    private final ContentPublisher publisher = mock(ContentPublisher.class);
     private NoticeBench bench;
     private MockMvc web;
 
@@ -82,7 +86,8 @@ class NoticeAdminMongoTest {
         NoticeBench.Parts parts = bench.server;
         Suggestions suggestions = new Suggestions(bench.mongo, content, parts.ideas, parts.outbox, parts.devices, new Codes(bench.mongo), push, log, bench.clock);
         NoticeDesk desk = new NoticeDesk(bench.mongo, parts.features, parts.messages, parts.outbox, push, log, bench.clock);
-        return MockMvcBuilders.standaloneSetup(new NoticeAdminController(suggestions, desk, new Numbers(bench.mongo, parts.devices, parts.outbox)))
+        return MockMvcBuilders.standaloneSetup(new NoticeAdminController(suggestions, desk, new Numbers(bench.mongo, parts.devices, parts.outbox),
+                        new Funnel(bench.mongo, publisher)))
                 .addInterceptors(new AccessRuleInterceptor(KEY)).setControllerAdvice(new ExceptionResolver()).build();
     }
 
@@ -146,13 +151,25 @@ class NoticeAdminMongoTest {
         return bench.mongo.findAll(AdminLogEntry.class).stream().map(entry -> entry.getAction() + ": " + entry.getDetail()).toList();
     }
 
+    // ---- The funnel
+
+    @Test
+    void theFunnelHasItsAddress () {
+        when(publisher.state()).thenReturn(new ContentState().setOffConsent(true));
+        Answer usual = call("GET", "/funnel", null);
+        assertEquals(200, usual.status());
+        assertTrue(usual.data().get("okIsOff").asBoolean());
+        assertEquals(List.of(8, 4, 0), List.of(usual.data().get("result").size(), usual.data().get("pay").size(), usual.data().get("blockers").size()));
+        assertEquals("400 form", call("GET", "/funnel?days=8", null).code());
+    }
+
     // ---- Who may
 
     @Test
     void withoutTheKeyThereIsNothing () throws Exception {
         draft();
         for (String address : List.of("GET /suggestions", "PUT " + IDEA, "POST " + IDEA + "/test", "POST " + IDEA + "/start", "POST " + IDEA + "/stop", "DELETE " + IDEA,
-                "GET /messages", "PUT /messages", "GET /features", "PUT /features", "GET /numbers", "GET /numbers?days=7")) {
+                "GET /messages", "PUT /messages", "GET /features", "PUT /features", "GET /numbers", "GET /numbers?days=7", "GET /funnel", "GET /funnel?days=90")) {
             String[] parts = address.split(" ");
             for (String key : new String[]{null, "", KEY + "x"}) {
                 MockHttpServletRequestBuilder request = request(HttpMethod.valueOf(parts[0]), "/api/v2/admin" + parts[1]).contentType("application/json").content("{}");

@@ -38,7 +38,8 @@ public class MeView {
         }
         Balance balance = wallet.balance(userCode);
         return new Me(balance.credits(), balance.held(), freePictures.left(userCode), who(codes.of(userCode)),
-                user.getConsentVersion() == null ? 0 : user.getConsentVersion(), Boolean.TRUE.equals(user.getGuest()), storeId(userCode), null);
+                user.getConsentVersion() == null ? 0 : user.getConsentVersion(), user.getConsentStopped() == null ? null : true,
+                Boolean.TRUE.equals(user.getGuest()), storeId(userCode), null);
     }
 
     /** Never changes for a user, and does not show the code. Apple takes only a UUID. */

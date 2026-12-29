@@ -45,6 +45,9 @@ public class User extends BaseEntity {
 
     Date consentAt;
 
+    /** When this person said: stop sending my photos. Empty after agreeing again. */
+    Date consentStopped;
+
     /** APPLE or GOOGLE, whichever this person used last. Empty on records from before 8.0 */
     String provider;
 

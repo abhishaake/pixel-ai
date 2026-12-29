@@ -8,6 +8,7 @@ import com.av.pixel.accounts.Me;
 import com.av.pixel.accounts.MeView;
 import com.av.pixel.credits.SpendLimit;
 import com.av.pixel.controller.v2.JobController;
+import com.av.pixel.dao.User;
 import com.av.pixel.dto.UserDTO;
 import com.av.pixel.engines.Engine.Look;
 import com.av.pixel.engines.Engine.NotSent;
@@ -29,6 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.function.Executable;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -328,6 +331,20 @@ class JobServiceMongoTest {
         assertEquals(1, refused(403, "consent", () -> service.start(Bench.USER, Bench.request("one"))).getData().get("version"));
         assertEquals(1, bench.engine.requests.size());
         assertEquals(800, bench.wallet.balance(Bench.USER).credits());
+    }
+
+    @Test
+    void withTheSheetSwitchedOffOnlyWhoSaidStopIsAsked () {
+        bench.mongo.updateFirst(new Query(), new Update().unset("consentVersion").unset("consentAt"), User.class);
+        refused(403, "consent", () -> service.start(Bench.USER, Bench.request("one")));
+        bench.state.setOffConsent(true);
+        StartJobRequest request = Bench.request("one");
+        assertTrue(service.start(Bench.USER, request).isNew());
+        bench.finish(server, JobStore.key(Bench.USER, request.getId()));
+        assertTrue(bench.photos.all.containsKey("p1"), "the photo is kept as for everybody else");
+        assertNull(bench.mongo.findAll(User.class).getFirst().getConsentVersion());
+        bench.withdraw();
+        refused(403, "consent", () -> service.start(Bench.USER, Bench.request("one")));
     }
 
     @Test
@@ -726,7 +743,7 @@ class JobServiceMongoTest {
     @Test
     void theControllerAddsTheCredits () {
         MeView me = mock(MeView.class);
-        when(me.of(Bench.USER)).then(call -> new Me(bench.wallet.balance(Bench.USER).credits(), 0, 0, "unpaid", 1, true, "store-id", null));
+        when(me.of(Bench.USER)).then(call -> new Me(bench.wallet.balance(Bench.USER).credits(), 0, 0, "unpaid", 1, null, true, "store-id", null));
         JobController controller = new JobController(service, me, server.notices.activities);
         UserDTO user = new UserDTO();
         user.setCode(Bench.USER);

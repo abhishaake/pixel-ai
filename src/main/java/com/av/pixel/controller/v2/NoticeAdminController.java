@@ -3,6 +3,7 @@ package com.av.pixel.controller.v2;
 import com.av.pixel.auth.AdminOnly;
 import com.av.pixel.notices.NoticeDesk;
 import com.av.pixel.notices.Suggestions;
+import com.av.pixel.numbers.Funnel;
 import com.av.pixel.numbers.Numbers;
 import com.av.pixel.request.v2.FeaturesRequest;
 import com.av.pixel.request.v2.MessagesRequest;
@@ -26,7 +27,7 @@ import java.util.Map;
 
 import static com.av.pixel.mapper.ResponseMapper.response;
 
-/** Ideas for phones, the texts of messages, what is switched on, and how many people came back. */
+/** Ideas for phones, the texts of messages, what is switched on, how many people came back, and where phones are lost. */
 @RestController
 @AdminOnly(page = true)
 @RequestMapping("/api/v2/admin")
@@ -36,6 +37,7 @@ public class NoticeAdminController {
     private final Suggestions suggestions;
     private final NoticeDesk desk;
     private final Numbers numbers;
+    private final Funnel funnel;
 
     @GetMapping("/suggestions")
     public ResponseEntity<Response<Suggestions.All>> suggestions () {
@@ -93,5 +95,11 @@ public class NoticeAdminController {
     @GetMapping("/numbers")
     public ResponseEntity<Response<Numbers.Report>> numbers (@RequestParam(defaultValue = "30") int days) {
         return response(numbers.of(days), HttpStatus.OK);
+    }
+
+    /** @param days 7, 30 or 90 */
+    @GetMapping("/funnel")
+    public ResponseEntity<Response<Funnel.Report>> funnel (@RequestParam(defaultValue = "30") int days) {
+        return response(funnel.of(days), HttpStatus.OK);
     }
 }

@@ -51,7 +51,8 @@ public class ContentPublisher {
     private static final String JSON = "application/json";
     private static final int KEEP_PAST = 50;
     /** What can be switched off as a whole, and its field in ContentState */
-    private static final Map<String, String> WHOLE = Map.of("making", "offMaking", "free", "offFree", "ads", "offAds");
+    private static final Map<String, String> WHOLE = Map.of("making", "offMaking", "free", "offFree", "ads", "offAds",
+            "consent", "offConsent");
     private static final Pattern MEDIA = Pattern.compile("\"(media/[^\"]+)\"");
 
     private final ContentConfig config;
@@ -229,7 +230,7 @@ public class ContentPublisher {
     }
 
     /**
-     * Switches making, the free picture or the ads off or on, for everybody and at once. Also before the first Publish.
+     * Switches making, the free picture, the ads or the sheet that asks for permission off or on, for everybody and at once. Also before the first Publish.
      *
      * @return the state afterwards
      */
@@ -339,6 +340,9 @@ public class ContentPublisher {
         manifest.put("offFree", live.getEffects().values().stream().filter(effect -> effect.isFree() && !canBeFree(effect, state))
                 .map(Effect::getId).collect(Collectors.toCollection(TreeSet::new)));
         manifest.put("offModels", new TreeSet<>(state.getOffModels()));
+        if (state.isOffConsent()) {
+            manifest.put("offConsent", true);
+        }
         return ContentJson.write(manifest);
     }
 

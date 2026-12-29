@@ -87,7 +87,7 @@ class LeavingMongoTest {
     private String full (String code) {
         bench.account(code, bench.person("p-" + code, Provider.APPLE, "x" + code + EMAIL), 40);
         bench.mongo.updateFirst(user(code), Update.update("firstName", NAME).set("lastName", NAME).set("phone", "secret-1").set("imageUrl", "secret-2")
-                .set("consentVersion", 1).set("consentAt", new Date()), User.class);
+                .set("consentVersion", 1).set("consentAt", new Date()).set("consentStopped", new Date()), User.class);
         things(code);
         return code;
     }
@@ -158,7 +158,7 @@ class LeavingMongoTest {
         assertTrue(user.isDeleted());
         assertNotNull(user.getLeaving());
         for (Object gone : new Object[]{user.getAppleSubject(), user.getGoogleSubject(), user.getEmail(), user.getPhone(), user.getImageUrl(),
-                user.getProvider(), user.getConsentVersion(), user.getConsentAt()}) {
+                user.getProvider(), user.getConsentVersion(), user.getConsentAt(), user.getConsentStopped()}) {
             assertNull(gone);
         }
         assertFalse(bench.isSignedIn(phone) || bench.isSignedIn(tablet));

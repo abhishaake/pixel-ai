@@ -30,7 +30,7 @@ import java.util.Map;
 @Slf4j
 public class FalText implements TextModel {
 
-    private static final String ROUTER = "/openrouter/router";
+    public static final String ENDPOINT = "openrouter/router";
     private static final int LARGEST_ANSWER = 256 * 1024;
     /** When fal does not say what it cost */
     private static final long USUAL_MICROS = 1000;
@@ -58,7 +58,7 @@ public class FalText implements TextModel {
             // The HTTP client would repeat the key in its error
             throw new IllegalArgumentException("engine.fal.key contains characters that cannot be sent");
         }
-        this.address = FalAddresses.uri(StringUtils.stripEnd(StringUtils.trimToEmpty(run), "/") + ROUTER);
+        this.address = FalAddresses.uri(StringUtils.stripEnd(StringUtils.trimToEmpty(run), "/") + "/" + ENDPOINT);
         if (!FalAddresses.isHttps(address) && !FalAddresses.isLocal(address)) {
             throw new IllegalArgumentException("engine.fal.run must be an https address");
         }

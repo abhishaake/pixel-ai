@@ -35,7 +35,7 @@ const write = title => drafts.change('effects', 'hug', effect => { effect.title 
 
 test('the frame', () => {
   assert.match(app.textContent, /Pixel AI.*LIVE.*Saved.*owner@gmail\.com.*Sign out/)
-  assert.equal(document.querySelectorAll('.nav a').length, 11)
+  assert.equal(document.querySelectorAll('.nav a').length, 13)
   assert.equal(document.querySelector('.nav a[aria-current=page]').textContent, 'Effects')
   assert.ok(document.body.classList.contains('is-live'))
 })

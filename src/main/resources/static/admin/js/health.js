@@ -84,7 +84,7 @@ export async function open (root) {
   async function turn (one, on, field) {
     if (!on) {
       field.set(true)
-      if (!await ask({ title: `Switch off: ${one.label}?`, text: `${one.line ? one.line.replace(/\.$/, '') + '. ' : ''}It works at once.`, yes: 'Switch off', danger: true })) return
+      if (!await ask({ title: `Switch off: ${one.label}?`, text: `${one.line ? one.line.replace(/\.$/, '') + '. ' : ''}It works at once.`, body: one.warning ? notice('warn', one.warning) : null, yes: 'Switch off', danger: true })) return
     }
     try {
       change('switches', await api.post(`/switches/${encodeURIComponent(one.id)}` + query({ on })) || health.switches.map(other => (other.id === one.id ? { ...other, on } : other)))
@@ -172,7 +172,7 @@ export async function open (root) {
     part(now => ({ effects: now.offEffects, models: now.offModels }), offCard),
     part(({ day, week }) => ({ day, week }), resultsCard),
     part(now => now.reasons, reasonsCard),
-    part(now => now.cost, costCard),
+    part(({ cost, credit }) => ({ cost, credit }), costCard),
     card('By effect', tabs(SPANS, span, next => { span = next; show() }), part(({ effects }) => ({ effects, span }), effectsTable)),
     part(now => now.extra, extraCards))
   show()
@@ -221,7 +221,7 @@ function resultsCard ({ day, week }) {
 const reasonsCard = reasons => (reasons.length ? card('Why something did not work', table(['Reason', '24 hours', '7 days'], reasons.map(({ code, day, week }) => [
   hasWords(code) ? el('span', { class: 'b-reason' }, reasonWords(code), ' ', el('span', { class: 'small muted' }, code)) : code, number(day), number(week)]))) : null)
 
-function costCard (cost) {
+function costCard ({ cost, credit }) {
   const { limitUsd, days = [] } = cost || {}
   if (!days.length) return null
   const today = days[0].usd || 0
@@ -230,8 +230,17 @@ function costCard (cost) {
     el('p', {}, el('span', { class: 'strong' + (share >= 0.8 ? ' bad' : '') }, `${dollars(today)} today`), limitUsd > 0 ? ` of at most ${dollars(limitUsd)}` : ''),
     limitUsd > 0 ? el('progress', { class: 'b-cost' + (share >= 0.8 ? ' is-high' : ''), max: 1, value: Math.min(1, share), aria: { label: 'Used of the limit for today' } }) : null,
     share >= 1 ? notice('bad', 'The limit for today is reached. The app asks people to try again later.') : null,
+    creditLine(credit),
     table(['Day', 'Cost'], days.map(({ day, usd }) => [sayDay(day + 'T00:00', false), el('span', { class: 'b-money' }, dollars(usd))])),
     el('p', { class: 'small muted' }, 'Tests count here too, and a day begins at midnight UTC.'))
+}
+
+/** Only what the page fal.ai read last. Nobody is asked for it here. */
+function creditLine (credit) {
+  if (!credit) return null
+  const words = `${dollars(credit.usd)} left at fal.ai, read on ${when(credit.at)}.`
+  const link = el('a', { href: '#/fal' }, 'Look at fal.ai')
+  return credit.low ? notice('warn', `${words} That is low.`, link) : el('p', {}, words + ' ', link)
 }
 
 /** Whatever the server adds later. */

@@ -9,6 +9,7 @@ import com.av.pixel.content.draft.Effect;
 import com.av.pixel.controller.v2.HealthController;
 import com.av.pixel.dao.UserCredit;
 import com.av.pixel.dao.UserCredit.Hold;
+import com.av.pixel.engines.FalAccount;
 import com.av.pixel.exception.ExceptionResolver;
 import com.av.pixel.health.Health.Report;
 import com.av.pixel.help.HelpRequest;
@@ -22,6 +23,7 @@ import com.av.pixel.notices.Messages;
 import com.av.pixel.notices.NoticeBench;
 import com.av.pixel.notices.NoticeDesk;
 import com.av.pixel.notices.Outbox;
+import com.av.pixel.numbers.FalBill;
 import com.av.pixel.numbers.Numbers;
 import com.av.pixel.numbers.Numbers.Back;
 import com.av.pixel.numbers.Numbers.Came;
@@ -54,12 +56,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -72,6 +76,8 @@ class HealthMongoTest {
     private MongoTemplate mongo;
     private Notes notes;
     private Health health;
+    private FalBill bill;
+    private final FalAccount account = mock(FalAccount.class);
     private final Numbers numbers = mock(Numbers.class);
     private int number;
     private volatile Instant now = Instant.parse("2027-01-10T12:00:00Z");
@@ -100,10 +106,12 @@ class HealthMongoTest {
         mongo = new MongoTemplate(client, "pixel_unit_" + System.nanoTime());
         notes = new Notes(mongo, new AdminLog(mongo));
         when(publisher.state()).thenReturn(state);
-        when(publisher.turn(anyString(), anyBoolean())).thenAnswer(call -> state.setOffAds(!call.<Boolean>getArgument(1)));
+        when(publisher.turn(anyString(), anyBoolean())).thenAnswer(call -> "consent".equals(call.getArgument(0)) ? state.setOffConsent(!call.<Boolean>getArgument(1))
+                : state.setOffAds(!call.<Boolean>getArgument(1)));
         when(numbers.of(30)).thenReturn(report(new Came(8, 3), 25));
         NoticeDesk desk = new NoticeDesk(mongo, new Features(mongo), new Messages(mongo), new Outbox(mongo), NoticeBench.withoutKey(), new AdminLog(mongo));
-        health = new Health(mongo, publisher, notes, desk, numbers, new BigDecimal("20"), clock);
+        bill = new FalBill(mongo, account, clock);
+        health = new Health(mongo, publisher, notes, desk, numbers, bill, new BigDecimal("20"), clock);
     }
 
     @AfterEach
@@ -191,9 +199,9 @@ class HealthMongoTest {
         assertEquals(new Health.Held(90, 2), report.held());
         assertEquals(1, report.messages());
         assertEquals(List.of("two"), report.offEffects());
-        assertEquals("making free ads weekly friend", String.join(" ", report.switches().stream().map(Health.Switch::id).toList()));
-        assertTrue(report.switches().subList(0, 3).stream().allMatch(Health.Switch::on));
-        assertTrue(report.switches().subList(3, 5).stream().noneMatch(Health.Switch::on), "off until somebody switches them on");
+        assertEquals("making free ads consent weekly friend", String.join(" ", report.switches().stream().map(Health.Switch::id).toList()));
+        assertTrue(report.switches().subList(0, 4).stream().allMatch(Health.Switch::on));
+        assertTrue(report.switches().subList(4, 6).stream().noneMatch(Health.Switch::on), "off until somebody switches them on");
     }
 
     @Test
@@ -213,12 +221,12 @@ class HealthMongoTest {
 
     @Test
     void theAnswersToThePage () throws Exception {
-        MockMvc server = MockMvcBuilders.standaloneSetup(new HealthController(health, notes)).setControllerAdvice(new ExceptionResolver()).build();
+        MockMvc server = MockMvcBuilders.standaloneSetup(new HealthController(health, notes, bill)).setControllerAdvice(new ExceptionResolver()).build();
         ObjectMapper json = new ObjectMapper();
         JsonNode report = json.readTree(server.perform(get("/api/v2/admin/health")).andReturn().getResponse().getContentAsString()).get("data");
         List<String> names = new ArrayList<>();
         report.fieldNames().forEachRemaining(names::add);
-        assertEquals("[at, cost, day, effects, extra, held, late, messages, notes, offEffects, offModels, reasons, running, switches, waiting, week]",
+        assertEquals("[at, cost, credit, day, effects, extra, held, late, messages, notes, offEffects, offModels, reasons, running, switches, waiting, week]",
                 names.stream().sorted().toList().toString());
         assertTrue(report.at("/week").has("share") && report.at("/week/share").isNull());
         assertTrue(report.at("/switches/2/on").asBoolean());
@@ -248,17 +256,40 @@ class HealthMongoTest {
     @Test
     void weeklyAndFriendAreSwitchedHereToo () {
         Features features = new Features(mongo);
-        assertEquals("true true true true false", on(health.turn("weekly", true)));
+        assertEquals("true true true true true false", on(health.turn("weekly", true)));
         assertTrue(features.now().isWeekly());
-        assertEquals("true true true true true", on(health.turn("friend", true)));
-        assertEquals("true true true false true", on(health.turn("weekly", false)));
+        assertEquals("true true true true true true", on(health.turn("friend", true)));
+        assertEquals("true true true true false true", on(health.turn("weekly", false)));
         assertFalse(features.now().isWeekly());
         assertTrue(features.now().isFriend() && features.now().isReady() && features.now().isIdeas(), "the others stay");
         verify(publisher, never()).turn(anyString(), anyBoolean());
-        assertEquals("true true false false true", on(health.turn("ads", false)));
-        assertEquals("true true false false true", on(health.read().switches()));
+        assertEquals("true true false true false true", on(health.turn("ads", false)));
+        assertEquals("true true false true false true", on(health.read().switches()));
         assertEquals(List.of("ready true, ideas true, weekly true, friend false", "ready true, ideas true, weekly true, friend true", "ready true, ideas true, weekly false, friend true"),
                 mongo.findAll(AdminLogEntry.class).stream().filter(line -> line.getAction().equals("switch features")).map(AdminLogEntry::getDetail).toList());
+    }
+
+    /** Health is read every 30 seconds, so it never asks fal.ai itself. */
+    @Test
+    void theCreditIsOnlyWhatIsKnownAlready () {
+        assertNull(health.read().credit());
+        verifyNoInteractions(account);
+        when(account.read(any(), any())).thenReturn(new FalAccount.Bill(FalAccount.State.ok, 8.5, List.of(), false));
+        bill.of(7, false);
+        assertEquals(new FalBill.Credit(8.5, Date.from(now), 10, true), health.read().credit());
+        verify(account, times(1)).read(any(), any());
+    }
+
+    /** Apple may refuse the app without the sheet, so whoever switches it off is warned. The others need no warning. */
+    @Test
+    void theOkSheetIsSwitchedOffWithAWarning () {
+        Health.Switch sheet = health.read().switches().get(3);
+        assertEquals("consent true", sheet.id() + " " + sheet.on());
+        assertTrue(sheet.warning().contains("rule 5.1.2") && sheet.warning().contains("18"), sheet.warning());
+        assertEquals("true true true false false false", on(health.turn("consent", false)));
+        assertEquals("true true true false false false", on(health.read().switches()));
+        assertEquals(1, health.read().switches().stream().filter(one -> one.warning() != null).count());
+        assertEquals("true true true true false false", on(health.turn("consent", true)));
     }
 
     private static String on (List<Health.Switch> switches) {

@@ -98,3 +98,6 @@ a.b-tile:hover { border-color: var(--main); }
 .c-bar::-webkit-progress-value { background: var(--main); }
 .c-bar::-moz-progress-bar { background: var(--main); }
 .c-day { white-space: nowrap; }
+/* Wide enough to read on a phone, where the table then moves sideways */
+.c-name { display: inline-block; min-width: 130px; overflow-wrap: anywhere; }
+.c-steps { display: grid; gap: 6px; padding-left: 20px; list-style: decimal; overflow-wrap: anywhere; }

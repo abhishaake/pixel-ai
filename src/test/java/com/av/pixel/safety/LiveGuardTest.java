@@ -49,7 +49,7 @@ class LiveGuardTest {
         assertRefused("moderation.fail-open=true");
         assertRefused("admin.local-sign-in=true");
         assertDoesNotThrow(() -> start("content.channel=test", "safety.check=trust", "files.store=folder", "moderation.enabled=false",
-                "moderation.fail-open=true", "safety.adult-age=0", "engine.fal.queue=http://localhost:9", "engine.fal.run=http://localhost:9", "moderation.blocked-labels=Explicit:101"));
+                "moderation.fail-open=true", "safety.adult-age=0", "engine.fal.queue=http://localhost:9", "engine.fal.run=http://localhost:9", "engine.fal.api=http://localhost:9", "moderation.blocked-labels=Explicit:101"));
     }
 
     @Test
@@ -73,6 +73,11 @@ class LiveGuardTest {
         assertRefused("engine.fal.run=https://fal.run@example.com");
         assertRefused("engine.fal.run=");
         assertDoesNotThrow(() -> start("engine.fal.run=https://fal.run/"));
+
+        assertRefused("engine.fal.api=http://localhost:8823");
+        assertRefused("engine.fal.api=http://api.fal.ai/v1");
+        assertRefused("engine.fal.api=https://api.fal.ai.example.com/v1");
+        assertDoesNotThrow(() -> start("engine.fal.api=https://api.fal.ai/v1/"));
 
         assertRefused("apns.host=http://localhost:9");
         assertDoesNotThrow(() -> start("apns.host="));
