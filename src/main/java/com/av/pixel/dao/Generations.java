@@ -34,4 +34,7 @@ public class Generations extends BaseEntity {
     Boolean videoEffect;
     Boolean privacyUnlocked;
     Boolean reportHidden;
+
+    /** Credits set aside for this picture. Lets HoldSweep take them when that was missed. */
+    String hold;
 }

@@ -1,84 +1,63 @@
 package com.av.pixel.service;
 
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.AllArgsConstructor;
+import com.av.pixel.payments.AdMobCallbackVerifier;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-import java.io.BufferedReader;
-import java.util.Enumeration;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 @Service
 @Slf4j
-@AllArgsConstructor
 public class CallbackService {
 
+    private final AdMobCallbackVerifier verifier;
     private final MonetizationService monetizationService;
+    private final Set<String> ourAdUnits;
+    private final Set<String> rewardPackages;
 
-    public void handleAdCallback(HttpServletRequest request) {
-        log.info("inside handleAdCallback");
+    public CallbackService (AdMobCallbackVerifier verifier, MonetizationService monetizationService,
+                            @Value("${admob.reward.ad-units}") Set<String> ourAdUnits,
+                            @Value("${admob.reward.packages}") Set<String> rewardPackages) {
+        this.verifier = verifier;
+        this.monetizationService = monetizationService;
+        this.ourAdUnits = ourAdUnits;
+        this.rewardPackages = rewardPackages;
+    }
+
+    /** @return the answer for Google. It sends the call again for anything other than 200. */
+    public HttpStatus handleAdCallback (String rawQuery) {
+        Optional<Map<String, String>> checked;
         try {
-            Map<String, String[]> parameters = captureParameters(request);
-            String userCode = String.join(",", parameters.get("user_id"));
-            String packageId = String.join(",", parameters.get("custom_data"));
-            String transactionId = String.join(",", parameters.get("transaction_id"));
-            String timestamp = String.join(",", parameters.get("timestamp"));
+            checked = verifier.verify(rawQuery);
+        } catch (AdMobCallbackVerifier.KeysUnavailableException e) {
+            return HttpStatus.SERVICE_UNAVAILABLE;
+        }
+        if (checked.isEmpty()) {
+            log.warn("Ad callback refused: wrong signature");
+            return HttpStatus.FORBIDDEN;
+        }
 
-            monetizationService.handleAdPayment(userCode, packageId, transactionId, timestamp);
-
+        Map<String, String> values = checked.get();
+        String userCode = values.get("user_id");
+        String packageId = values.get("custom_data");
+        // Google signs calls for every AdMob customer, so the ad must also be ours. The package comes from the
+        // phone, so it may only be a reward and never a paid pack. 200, because AdMob's own test call lands here.
+        if (!ourAdUnits.contains(values.get("ad_unit")) || packageId == null || !rewardPackages.contains(packageId)
+                || StringUtils.isAnyBlank(userCode, values.get("transaction_id"))) {
+            log.warn("Ad callback ignored: ad unit {}, package {}", values.get("ad_unit"), packageId);
+            return HttpStatus.OK;
+        }
+        try {
+            monetizationService.handleAdPayment(userCode, packageId, values.get("transaction_id"));
+            return HttpStatus.OK;
         } catch (Exception e) {
-            log.error("handleAdCallback error: {}", e.getMessage(), e);
+            log.error("Ad reward failed: {}", e.getMessage(), e);
+            return HttpStatus.SERVICE_UNAVAILABLE;
         }
-    }
-
-    private Map<String, String> captureHeaders(HttpServletRequest request) {
-        Map<String, String> headers = new HashMap<>();
-        Enumeration<String> headerNames = request.getHeaderNames();
-
-        while (headerNames.hasMoreElements()) {
-            String headerName = headerNames.nextElement();
-            headers.put(headerName, request.getHeader(headerName));
-        }
-
-        return headers;
-    }
-
-    private Map<String, String[]> captureParameters(HttpServletRequest request) {
-        return request.getParameterMap();
-    }
-
-    private String captureRequestBody(HttpServletRequest request) throws Exception {
-        StringBuilder body = new StringBuilder();
-        BufferedReader reader = request.getReader();
-        String line;
-
-        while ((line = reader.readLine()) != null) {
-            body.append(line);
-        }
-
-        return body.toString();
-    }
-
-
-    private void logRequestDetails(
-            Map<String, String> headers,
-            Map<String, String[]> parameters,
-            String requestBody
-    ) {
-        StringBuilder stringBuilder = new StringBuilder();
-
-        // Log Headers
-        headers.forEach((key, value) ->
-                stringBuilder.append("Header - ").append(key).append(": ").append(value).append("\n")
-        );
-        stringBuilder.append("\n");
-        // Log Parameters
-        parameters.forEach((key, values) ->
-                stringBuilder.append("Param - ").append(key).append(": ").append(String.join(", ", values)).append("\n")
-        );
-
-        log.info(stringBuilder.toString() + " \n " + "Request Body: {}", requestBody);
     }
 }

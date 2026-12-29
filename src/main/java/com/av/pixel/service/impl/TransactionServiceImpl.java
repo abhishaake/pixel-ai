@@ -94,11 +94,6 @@ public class TransactionServiceImpl implements TransactionService {
     }
 
     @Override
-    public Transactions getTransactionByOrderId (String orderId) {
-        return transactionRepository.findByOrderIdAndDeletedFalse(orderId);
-    }
-
-    @Override
     public Page<Transactions> getFailedTransactions (OrderTypeEnum orderType, Pageable pageable) {
         List<OrderStatusEnum> orderStatusList = OrderStatusEnum.getFailedStatusList();
         return transactionRepository.findAllByDeletedFalseAndOrderTypeAndStatusIn(orderType, orderStatusList, pageable);

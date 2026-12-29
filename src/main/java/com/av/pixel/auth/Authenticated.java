@@ -12,4 +12,7 @@ import java.lang.annotation.Target;
 public @interface Authenticated {
 
     PermissionEnum[] permissions() default {};
+
+    /** False: somebody who never signed in may not use it. */
+    boolean guests() default true;
 }

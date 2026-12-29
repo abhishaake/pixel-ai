@@ -1,11 +1,13 @@
 package com.av.pixel.client;
 
+import com.av.pixel.config.RestTemplateConfig;
 import com.av.pixel.helper.TransformUtil;
 import com.av.pixel.request.goenhance.GoEnhanceGenerateRequest;
 import com.av.pixel.response.goenhance.GoEnhanceEffectListResponse;
 import com.av.pixel.response.goenhance.GoEnhanceGenerateResponse;
 import com.av.pixel.response.goenhance.GoEnhanceJobResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
@@ -43,7 +45,7 @@ public class GoEnhanceClient {
     /** Tracks mock job submission time (uuid → epoch ms) to simulate delayed completion. */
     private final ConcurrentHashMap<String, Long> mockJobSubmittedAt = new ConcurrentHashMap<>();
 
-    public GoEnhanceClient(RestTemplate restTemplate) {
+    public GoEnhanceClient(@Qualifier(RestTemplateConfig.VIDEO) RestTemplate restTemplate) {
         this.restTemplate = restTemplate;
     }
 

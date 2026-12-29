@@ -1,5 +1,6 @@
 package com.av.pixel.controller;
 
+import com.av.pixel.auth.AdminOnly;
 import com.av.pixel.request.BroadcastEmailRequest;
 import com.av.pixel.response.base.Response;
 import com.av.pixel.service.BroadcastEmailService;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@AdminOnly
 @RequestMapping("/api/v1/email")
 @AllArgsConstructor
 public class BroadcastEmailController {

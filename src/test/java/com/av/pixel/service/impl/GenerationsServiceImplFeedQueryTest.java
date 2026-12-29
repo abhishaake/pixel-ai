@@ -73,6 +73,14 @@ class GenerationsServiceImplFeedQueryTest {
         assertThat(privateImageCriterion(query)).isEqualTo(false);
     }
 
+    /** Somebody who deletes the account must leave the public feed at once. */
+    @Test
+    void deletedPicturesNeverComeBack() {
+        List<?> clauses = (List<?>) runAndCaptureQuery(ME, null, "default").getQueryObject().get("$and");
+
+        assertThat(clauses.contains(new Document("deleted", new Document("$ne", true)))).isTrue();
+    }
+
     @Test
     void ownerOnOwnProfileByDefaultAppliesNoPrivacyFilter() {
         Query query = runAndCaptureQuery(ME, List.of(ME), "default");

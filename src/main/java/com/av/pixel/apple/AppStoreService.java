@@ -2,14 +2,10 @@ package com.av.pixel.apple;
 
 import com.apple.itunes.storekit.client.APIException;
 import com.apple.itunes.storekit.client.AppStoreServerAPIClient;
-import com.apple.itunes.storekit.client.GetTransactionHistoryVersion;
 import com.apple.itunes.storekit.migration.ReceiptUtility;
 import com.apple.itunes.storekit.model.Environment;
-import com.apple.itunes.storekit.model.HistoryResponse;
-import com.apple.itunes.storekit.model.TransactionHistoryRequest;
 import com.apple.itunes.storekit.model.TransactionInfoResponse;
 import com.av.pixel.service.impl.EmailService;
-
 import io.jsonwebtoken.Jwts;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,8 +23,8 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
-import java.util.LinkedList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Slf4j
@@ -100,7 +96,7 @@ public class AppStoreService {
             
         } catch (Exception e) {
             log.error("Error verifying Apple receipt: {}", e.getMessage(), e);
-            emailService.sendPaymentErrorMail("Apple receipt verification error: " + e.getMessage(), receiptData);
+            emailService.sendPaymentErrorMail("Apple receipt verification error: " + e.getMessage(), "");
             throw new RuntimeException("Failed to verify Apple receipt", e);
         }
     }
@@ -268,6 +264,30 @@ public class AppStoreService {
 //            emailService.sendPaymentErrorMail("Apple official client error: " + e.getMessage(), transactionId);
             throw new RuntimeException("Failed to verify Apple transaction with official client", e);
         }
+    }
+
+    /**
+     * Asks Apple for one purchase. Used when an old app sends a receipt that does not have the purchase yet.
+     *
+     * @return the transaction signed by Apple, or empty when Apple does not know it or could not be asked
+     */
+    public Optional<String> fetchSignedTransaction(String transactionId) {
+        if (transactionId == null || !transactionId.matches("\\d{1,30}")) {
+            return Optional.empty();
+        }
+        for (Environment environment : List.of(Environment.PRODUCTION, Environment.SANDBOX)) {
+            try {
+                String key = new String(privateKey.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                TransactionInfoResponse response = new AppStoreServerAPIClient(key, keyId, issuerId, bundleId, environment)
+                        .getTransactionInfo(transactionId);
+                if (response != null && response.getSignedTransactionInfo() != null) {
+                    return Optional.of(response.getSignedTransactionInfo());
+                }
+            } catch (Exception e) {
+                log.warn("Apple transaction {} not found in {}: {}", transactionId, environment, e.getMessage());
+            }
+        }
+        return Optional.empty();
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.av.pixel.controller;
 
+import com.av.pixel.auth.OpenToAll;
 import com.av.pixel.response.ModelConfigResponse;
 import com.av.pixel.response.base.Response;
 import com.av.pixel.service.GenerationsService;
@@ -21,6 +22,7 @@ public class ModelController {
 
     GenerationsService generationsService;
 
+    @OpenToAll(reason = "the app reads this before sign-in, no personal data")
     @GetMapping("/config")
     public ResponseEntity<Response<ModelConfigResponse>> getModelConfig() {
         return response(generationsService.getModelConfigs(), HttpStatus.OK);

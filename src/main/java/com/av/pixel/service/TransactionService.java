@@ -18,7 +18,5 @@ public interface TransactionService {
                                             OrderTypeEnum orderType, String orderId, String packageId, OrderStatusEnum status,
                                             String amountInRs, String source, String remarks);
 
-    Transactions getTransactionByOrderId (String orderId);
-
     Page<Transactions> getFailedTransactions (OrderTypeEnum orderType, Pageable pageable);
 }

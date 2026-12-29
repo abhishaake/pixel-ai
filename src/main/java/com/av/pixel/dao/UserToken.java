@@ -14,7 +14,11 @@ public class UserToken extends BaseEntity {
 
     String userCode;
 
+    /** Only on sessions made before 8.0. New sessions store {@link #tokenHash} instead. */
     String accessToken;
+
+    /** SHA-256 of the session token, so a copy of this table cannot be used to sign in. */
+    String tokenHash;
 
     String authToken;
 

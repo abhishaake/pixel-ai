@@ -2,27 +2,29 @@ package com.av.pixel.google;
 
 import com.av.pixel.apple.AppStoreService;
 import com.av.pixel.apple.AppleInAppPurchase;
-import com.av.pixel.apple.AppleJWTResponse;
 import com.av.pixel.apple.ApplePurchaseValidator;
 import com.av.pixel.apple.AppleReceiptResponse;
 import com.av.pixel.enums.PurchaseStatusEnum;
+import com.av.pixel.google.ProductPurchase;
 import com.av.pixel.helper.TransformUtil;
 import com.av.pixel.response.PaymentVerificationResponse;
-
-import com.av.pixel.google.ProductPurchase;
 import com.av.pixel.service.impl.EmailService;
-import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.function.Predicate;
 
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class PurchaseProcessingService {
+
+    public static final String NOT_IN_RECEIPT = "This purchase is not in the receipt";
 
     @Value("${apple.app-store.bundle-id}")
     private String appleBundleId;
@@ -36,14 +38,6 @@ public class PurchaseProcessingService {
             ProductPurchase response = apiService.verifyProductPurchase(productId, purchaseToken);
 
             if (PurchaseValidator.isSuccessfulPurchase(response)) {
-
-                if (!PurchaseValidator.isConsumed(response)) {
-                    apiService.consumePurchase(productId, purchaseToken);
-                }
-
-//                if (PurchaseValidator.needsAcknowledgement(response)) {
-//                    apiService.acknowledgePurchase(productId, purchaseToken, null);
-//                }
 
                 return new PaymentVerificationResponse(
                         PurchaseStatusEnum.SUCCESS,
@@ -85,7 +79,28 @@ public class PurchaseProcessingService {
         }
     }
 
-    public PaymentVerificationResponse processApplePurchase(String productId, String receiptData) {
+    /**
+     * Tells Google the purchase was delivered. Call only after the credits were given: until then Google keeps the
+     * purchase open, so the app can send it again.
+     */
+    public void consumeGooglePurchase(String productId, String purchaseToken) {
+        try {
+            if (!PurchaseValidator.isConsumed(apiService.verifyProductPurchase(productId, purchaseToken))) {
+                apiService.consumePurchase(productId, purchaseToken);
+            }
+        } catch (Exception e) {
+            log.error("[CRITICAL] Google purchase could not be consumed : {}", e.getMessage(), e);
+            emailService.sendPaymentErrorMail("Google purchase given but not consumed : " + e.getMessage(), productId);
+        }
+    }
+
+    /**
+     * @param transactionId the purchase the app is asking about. Without it, the newest purchase that was not paid
+     *                      out yet is used. When the receipt does not have it, the answer says {@link #NOT_IN_RECEIPT}.
+     * @param alreadyPaidOut tells whether an Apple transaction id was used before
+     */
+    public PaymentVerificationResponse processApplePurchase(String productId, String receiptData, String transactionId,
+                                                            Predicate<String> alreadyPaidOut) {
         try {
             AppleReceiptResponse response = appStoreService.verifyReceipt(receiptData);
 
@@ -103,13 +118,21 @@ public class PurchaseProcessingService {
                 }
 
                 // Find the specific purchase for this product
-                AppleInAppPurchase purchase = ApplePurchaseValidator.findLatestPurchase(response, productId);
+                List<AppleInAppPurchase> purchases = ApplePurchaseValidator.findPurchases(response, productId);
+                if (StringUtils.isNotBlank(transactionId) && !ApplePurchaseValidator.contains(response, transactionId)) {
+                    // Never answer with another purchase: the app would close this one and the buyer would lose it.
+                    return new PaymentVerificationResponse(PurchaseStatusEnum.ERROR, null, null, NOT_IN_RECEIPT, null);
+                }
+                AppleInAppPurchase purchase = StringUtils.isNotBlank(transactionId)
+                        ? purchases.stream().filter(p -> p.getTransactionId().equals(transactionId)).findFirst().orElse(null)
+                        : purchases.stream().filter(p -> !alreadyPaidOut.test(p.getTransactionId())).findFirst()
+                                .or(() -> purchases.stream().findFirst()).orElse(null);
                 if (purchase == null) {
                     return new PaymentVerificationResponse(
                             PurchaseStatusEnum.ERROR,
                             null,
                             null,
-                            "Product not found in receipt",
+                            "Product not found in receipt, or refunded",
                             null
                     );
                 }
@@ -153,49 +176,4 @@ public class PurchaseProcessingService {
             );
         }
     }
-
-    public PaymentVerificationResponse processAppleTransaction(String transactionId) {
-        try {
-            AppleJWTResponse response = appStoreService.verifyTransactionWithOfficalClient(transactionId);
-
-            if (response != null && response.getStatus() != null && response.getStatus() == 0) {
-                // For JWT response, we get the transaction directly
-                // The transactionId parameter is the Apple transaction ID we're verifying
-                return new PaymentVerificationResponse(
-                        PurchaseStatusEnum.SUCCESS,
-                        transactionId,
-                        String.valueOf(System.currentTimeMillis()) // Current time as fallback
-                );
-            }
-            else {
-                String errorMsg = response != null && response.getStatus() != null 
-                    ? "Transaction verification failed with status: " + response.getStatus()
-                    : "Transaction verification failed";
-                    
-                return new PaymentVerificationResponse(
-                        PurchaseStatusEnum.ERROR,
-                        null,
-                        null,
-                        errorMsg,
-                        null
-                );
-            }
-        } catch (Exception e) {
-            log.error("[CRITICAL] Apple transaction verification error : {}", e.getMessage(), e);
-            emailService.sendPaymentErrorMail("Apple transaction verification error : " + e.getMessage(), transactionId);
-            return new PaymentVerificationResponse(
-                    PurchaseStatusEnum.ERROR,
-                    null,
-                    null,
-                    e.getMessage(),
-                    null
-            );
-        }
-    }
-
-    // Legacy method for backward compatibility
-    public PaymentVerificationResponse processPurchase(String productId, String purchaseToken) {
-        return processGooglePurchase(productId, purchaseToken);
-    }
-
 }

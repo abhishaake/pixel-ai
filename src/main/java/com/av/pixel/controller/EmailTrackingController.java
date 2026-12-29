@@ -1,5 +1,6 @@
 package com.av.pixel.controller;
 
+import com.av.pixel.auth.OpenToAll;
 import com.av.pixel.service.EmailTrackingService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class EmailTrackingController {
 
     private final EmailTrackingService emailTrackingService;
 
+    @OpenToAll(reason = "links in emails", needsDatabase = false)
     @GetMapping("/click")
     public ResponseEntity<Void> click(
             @RequestParam String uid,
@@ -34,6 +36,7 @@ public class EmailTrackingController {
         return ResponseEntity.status(HttpStatus.FOUND).location(location).build();
     }
 
+    @OpenToAll(reason = "picture in emails", needsDatabase = false)
     @GetMapping("/open")
     public ResponseEntity<byte[]> open(
             @RequestParam String uid,

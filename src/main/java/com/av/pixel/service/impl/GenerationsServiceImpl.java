@@ -4,6 +4,7 @@ import com.av.pixel.cache.RLock;
 import com.av.pixel.cache.Cache;
 import com.av.pixel.client.GoEnhanceClient;
 import com.av.pixel.client.IdeogramClient;
+import com.av.pixel.credits.V1Payments;
 import com.av.pixel.dao.VideoEffectConfig;
 import com.av.pixel.dao.VideoEffectJob;
 import com.av.pixel.dto.VideoEffectConfigDTO;
@@ -123,6 +124,7 @@ public class GenerationsServiceImpl implements GenerationsService {
     private final UserCreditHelper userCreditHelper;
     private final VideoThumbnailService videoThumbnailService;
     private final ContentModerationService contentModerationService;
+    private final V1Payments v1Payments;
 
     private static final String IMAGE_UNSAFE_LOGO = "https://av-pixel.s3.ap-south-1.amazonaws.com/image_not_safe_logo.jpeg";
 
@@ -159,43 +161,48 @@ public class GenerationsServiceImpl implements GenerationsService {
             Integer imageGenerationCost = costFuture.get();
 
             availableCredits.set(userCreditDTO.getAvailable());
-            if (availableCredits.get() < imageGenerationCost) {
-                throw new Error(HttpStatus.PAYMENT_REQUIRED, "Not enough credits");
+            // Set aside first. Paying afterwards let a second request spend the same credits.
+            String hold = v1Payments.hold(userDTO.getCode(), imageGenerationCost);
+            boolean made = false;
+            try {
+                ImageRequest imageRequest = ImageMap.validateAndGetImageRequest(generateRequest,file);
+
+                // Execute image generation asynchronously
+                CompletableFuture<List<ImageResponse>> imageGenerationFuture = asyncUtil.executeAsync(() -> 
+                    generateImage(imageRequest, userDTO.getCode(), availableCredits.get()));
+
+                List<ImageResponse> imageResponses = imageGenerationFuture.get();
+
+                if (Objects.isNull(imageResponses)) {
+                    throw new Error("Some error occurred, please try again");
+                }
+
+                final String characterRefImageUrl = safeUploadRefImage(userDTO.getCode(), file);
+
+                // Execute database operations concurrently
+                CompletableFuture<Generations> saveGenerationFuture = asyncUtil.executeAsync(() -> 
+                    generationHelper.saveUserGeneration(userDTO.getCode(), generateRequest, imageRequest, imageResponses, imageGenerationCost, characterRefImageUrl, hold));
+
+                Generations generations = saveGenerationFuture.get();
+                made = true;
+
+                // Execute credit debit asynchronously (fire and forget)
+                asyncUtil.executeAsync(() -> {
+                    v1Payments.take(userDTO.getCode(), hold, imageGenerationCost, OrderTypeEnum.IMAGE_GENERATION, generations.getId().toString());
+                    return null;
+                });
+                GenerationsDTO res = GenerationsMap.toGenerationsDTO(generations, adminConfigService.getPrivacyUnlockCost());
+                assert res != null;
+                res.setUserName(userDTO.getFirstName())
+                    .setUserImgUrl(userDTO.getImageUrl());
+
+                locker.unlock(key);
+                return res;
+            } finally {
+                if (!made) {
+                    v1Payments.giveBack(userDTO.getCode(), hold, imageGenerationCost);
+                }
             }
-
-            ImageRequest imageRequest = ImageMap.validateAndGetImageRequest(generateRequest,file);
-
-            // Execute image generation asynchronously
-            CompletableFuture<List<ImageResponse>> imageGenerationFuture = asyncUtil.executeAsync(() -> 
-                generateImage(imageRequest, userDTO.getCode(), availableCredits.get()));
-
-            List<ImageResponse> imageResponses = imageGenerationFuture.get();
-
-            if (Objects.isNull(imageResponses)) {
-                throw new Error("Some error occurred, please try again");
-            }
-
-            final String characterRefImageUrl = safeUploadRefImage(userDTO.getCode(), file);
-
-            // Execute database operations concurrently
-            CompletableFuture<Generations> saveGenerationFuture = asyncUtil.executeAsync(() -> 
-                generationHelper.saveUserGeneration(userDTO.getCode(), generateRequest, imageRequest, imageResponses, imageGenerationCost, characterRefImageUrl));
-
-            Generations generations = saveGenerationFuture.get();
-
-
-            // Execute credit debit asynchronously (fire and forget)
-            asyncUtil.executeAsync(() -> {
-                userCreditService.debitUserCredit(userDTO.getCode(), imageGenerationCost, OrderTypeEnum.IMAGE_GENERATION, "SERVER", generations.getId().toString());
-                return null;
-            });
-            GenerationsDTO res = GenerationsMap.toGenerationsDTO(generations, adminConfigService.getPrivacyUnlockCost());
-            assert res != null;
-            res.setUserName(userDTO.getFirstName())
-                .setUserImgUrl(userDTO.getImageUrl());
-
-            locker.unlock(key);
-            return res;
         }
         catch (Error e) {
             Thread.currentThread().interrupt();
@@ -513,6 +520,7 @@ public class GenerationsServiceImpl implements GenerationsService {
                                             Pageable pageable) {
 
         List<Criteria> criteriaList = new ArrayList<>();
+        criteriaList.add(Criteria.where("deleted").ne(true));
 
         if (userCodes != null && !userCodes.isEmpty()) {
             criteriaList.add(Criteria.where("userCode").in(userCodes));
@@ -547,9 +555,7 @@ public class GenerationsServiceImpl implements GenerationsService {
             query.with(Sort.by(Sort.Direction.DESC, "views", "likes"));
         }
 
-        if (!criteriaList.isEmpty()) {
-            query.addCriteria(new Criteria().andOperator(criteriaList.toArray(new Criteria[0])));
-        }
+        query.addCriteria(new Criteria().andOperator(criteriaList.toArray(new Criteria[0])));
 
         long total = mongoTemplate.count(query, Generations.class);
 
@@ -668,15 +674,10 @@ public class GenerationsServiceImpl implements GenerationsService {
             throw new Error("1 Generation already in progress, Please wait..");
         }
 
+        String hold = null;
+        boolean accepted = false;
         try {
-            UserCreditDTO userCreditDTO = userCreditService.getUserCredit(userDTO.getCode());
-            if (Objects.isNull(userCreditDTO)) {
-                userCreditDTO = UserCreditMap.userCreditDTO(userCreditService.createNewUserCredit(userDTO.getCode()));
-            }
-
-            if (userCreditDTO.getAvailable() < VIDEO_EFFECT_COST) {
-                throw new Error(HttpStatus.PAYMENT_REQUIRED, "Not enough credits");
-            }
+            hold = v1Payments.hold(userDTO.getCode(), VIDEO_EFFECT_COST);
 
             String referenceImageUrl = safeUploadRefImage(userDTO.getCode(), file);
             if (referenceImageUrl == null) {
@@ -697,7 +698,9 @@ public class GenerationsServiceImpl implements GenerationsService {
                     .setResolution(resolution)
                     .setReferenceImageUrl(referenceImageUrl)
                     .setPrivateImage(request.getPrivateImage())
-                    .setStatus(VideoEffectJobStatusEnum.PENDING));
+                    .setStatus(VideoEffectJobStatusEnum.PENDING)
+                    .setHold(hold));
+            accepted = true;
 
             String videoUrl = pollForVideoUrl(generateResponse.getImgUuid());
 
@@ -718,6 +721,11 @@ public class GenerationsServiceImpl implements GenerationsService {
             locker.unlock(key);
             log.error("generateVideoEffect error", e);
             throw new Error("Some error occurred, please try again");
+        } finally {
+            // Once accepted, processPendingVideoEffectJobs finishes it, also after an error here.
+            if (!accepted) {
+                v1Payments.giveBack(userDTO.getCode(), hold, VIDEO_EFFECT_COST);
+            }
         }
     }
 
@@ -736,12 +744,16 @@ public class GenerationsServiceImpl implements GenerationsService {
                 job.getReferenceImageUrl(), job.getResolution(), Boolean.TRUE.equals(job.getPrivateImage()));
 
         asyncUtil.executeAsync(() -> {
-            userCreditService.debitUserCredit(job.getUserCode(), VIDEO_EFFECT_COST,
-                    OrderTypeEnum.VIDEO_EFFECT, "SERVER", generations.getId().toString());
+            String generationId = generations.getId().toString();
+            if (job.getHold() == null) {
+                userCreditService.debitUserCredit(job.getUserCode(), VIDEO_EFFECT_COST, OrderTypeEnum.VIDEO_EFFECT, "SERVER", generationId);
+            } else {
+                v1Payments.take(job.getUserCode(), job.getHold(), VIDEO_EFFECT_COST, OrderTypeEnum.VIDEO_EFFECT, generationId);
+            }
             return null;
         });
 
-        job.setStatus(VideoEffectJobStatusEnum.COMPLETED);
+        job.setStatus(VideoEffectJobStatusEnum.COMPLETED).setGenerationId(generations.getId().toString());
         videoEffectJobRepository.save(job);
 
         return generations;
@@ -787,6 +799,7 @@ public class GenerationsServiceImpl implements GenerationsService {
                 } else if (!jobResponse.isPending() && !jobResponse.isProcessing()) {
                     job.setStatus(VideoEffectJobStatusEnum.FAILED);
                     videoEffectJobRepository.save(job);
+                    v1Payments.giveBack(job.getUserCode(), job.getHold(), VIDEO_EFFECT_COST);
                     log.error("processPendingVideoEffectJobs job failed uuid={} status={}", job.getImgUuid(),
                             job.getStatus());
                 }

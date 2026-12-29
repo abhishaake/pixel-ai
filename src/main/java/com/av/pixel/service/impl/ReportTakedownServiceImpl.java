@@ -2,6 +2,7 @@ package com.av.pixel.service.impl;
 
 import com.av.pixel.dao.Generations;
 import com.av.pixel.dao.ImageFlag;
+import com.av.pixel.dao.User;
 import com.av.pixel.repository.ImageFlagRepository;
 import com.av.pixel.request.ImageReportRequest;
 import com.av.pixel.service.ReportTakedownService;
@@ -18,6 +19,8 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -57,14 +60,22 @@ public class ReportTakedownServiceImpl implements ReportTakedownService {
 
         // Distinct, identified reporters only: anonymous reports and duplicate rows
         // must not let one person hide someone else's post.
-        long reporters = imageFlagRepository.findByGenId(genId).stream()
+        Set<String> reporters = imageFlagRepository.findByGenId(genId).stream()
                 .map(ImageFlag::getUserCode)
                 .filter(StringUtils::isNotEmpty)
-                .distinct()
-                .count();
-        if (reporters >= hideThreshold) {
-            hideFromFeed(genId, reporters);
+                .collect(Collectors.toSet());
+        if (reporters.size() < hideThreshold) {
+            return;
         }
+        long counted = reporters.size() - guestsAmong(reporters);
+        if (counted >= hideThreshold) {
+            hideFromFeed(genId, counted);
+        }
+    }
+
+    /** Anybody can start as many guests as they like, so their reports are kept for us but count for nothing. */
+    private long guestsAmong(Set<String> userCodes) {
+        return mongoTemplate.count(Query.query(Criteria.where("code").in(userCodes).and("guest").is(true)), User.class);
     }
 
     private void hideFromFeed(String genId, long reporters) {

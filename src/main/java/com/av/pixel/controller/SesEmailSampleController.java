@@ -1,5 +1,6 @@
 package com.av.pixel.controller;
 
+import com.av.pixel.auth.AdminOnly;
 import com.av.pixel.request.SesSampleEmailRequest;
 import com.av.pixel.response.SesSampleEmailResponse;
 import com.av.pixel.service.SesEmailService;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code local} and SES beans are enabled ({@code aws.ses.enabled=true}).
  */
 @RestController
+@AdminOnly
 @Profile({"dev", "local"})
 @ConditionalOnBean(SesEmailService.class)
 @RequestMapping("/api/v1/dev/ses")

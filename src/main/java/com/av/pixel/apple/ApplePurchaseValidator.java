@@ -1,8 +1,12 @@
 package com.av.pixel.apple;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.math.NumberUtils;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Slf4j
 public class ApplePurchaseValidator {
@@ -56,50 +60,32 @@ public class ApplePurchaseValidator {
     }
 
     /**
-     * Find the most recent in-app purchase for a specific product ID
+     * All purchases of a product in the receipt that were not refunded, newest first
      */
-    public static AppleInAppPurchase findLatestPurchase(AppleReceiptResponse response, String productId) {
+    public static List<AppleInAppPurchase> findPurchases(AppleReceiptResponse response, String productId) {
         if (!hasValidInAppPurchases(response)) {
-            return null;
+            return List.of();
         }
-        
-        // Check latest_receipt_info first (for subscriptions)
-        List<AppleInAppPurchase> latestReceiptInfo = response.getLatestReceiptInfo();
-        if (latestReceiptInfo != null && !latestReceiptInfo.isEmpty()) {
-            for (AppleInAppPurchase purchase : latestReceiptInfo) {
-                if (productId.equals(purchase.getProductId())) {
-                    log.info("Found purchase in latest_receipt_info for product: {}", productId);
-                    return purchase;
-                }
-            }
+        List<AppleInAppPurchase> latest = response.getLatestReceiptInfo() == null ? List.of() : response.getLatestReceiptInfo();
+        return Stream.concat(latest.stream(), response.getReceipt().getInApp().stream())
+                .filter(purchase -> productId.equals(purchase.getProductId()))
+                .filter(purchase -> StringUtils.isNotBlank(purchase.getTransactionId()))
+                .filter(purchase -> StringUtils.isBlank(purchase.getCancellationDateMs()))
+                .sorted(Comparator.comparingLong(ApplePurchaseValidator::purchaseTime).reversed())
+                .toList();
+    }
+
+    public static boolean contains(AppleReceiptResponse response, String transactionId) {
+        if (!hasValidInAppPurchases(response)) {
+            return false;
         }
-        
-        // Fall back to receipt.in_app
-        List<AppleInAppPurchase> inAppPurchases = response.getReceipt().getInApp();
-        AppleInAppPurchase latestPurchase = null;
-        long latestPurchaseTime = 0;
-        
-        for (AppleInAppPurchase purchase : inAppPurchases) {
-            if (productId.equals(purchase.getProductId())) {
-                try {
-                    long purchaseTime = Long.parseLong(purchase.getPurchaseDateMs());
-                    if (purchaseTime > latestPurchaseTime) {
-                        latestPurchaseTime = purchaseTime;
-                        latestPurchase = purchase;
-                    }
-                } catch (NumberFormatException e) {
-                    log.warn("Invalid purchase date format: {}", purchase.getPurchaseDateMs());
-                }
-            }
-        }
-        
-        if (latestPurchase != null) {
-            log.info("Found purchase in receipt.in_app for product: {}", productId);
-        } else {
-            log.warn("No purchase found for product: {}", productId);
-        }
-        
-        return latestPurchase;
+        List<AppleInAppPurchase> latest = response.getLatestReceiptInfo() == null ? List.of() : response.getLatestReceiptInfo();
+        return Stream.concat(latest.stream(), response.getReceipt().getInApp().stream())
+                .anyMatch(purchase -> transactionId.equals(purchase.getTransactionId()));
+    }
+
+    private static long purchaseTime(AppleInAppPurchase purchase) {
+        return NumberUtils.toLong(purchase.getPurchaseDateMs(), 0L);
     }
 
     /**

@@ -59,4 +59,8 @@ public class AppleInAppPurchase {
     
     @JsonProperty("in_app_ownership_type")
     private String inAppOwnershipType;
+
+    /** Set by Apple when the purchase was refunded. */
+    @JsonProperty("cancellation_date_ms")
+    private String cancellationDateMs;
 } 
